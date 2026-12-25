@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Riders and Seasons</title>
+<meta name="claude:search" content="A medieval pixel-art real-time strategy game for phones, one player against a computer rival. You lead a king, squads and villages through one year. Orders to distant squads travel by rider and can be cut off, the river freezes and thaws, and winter brings hunger. Similar in genre to Age of Empires II.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2a1b2e">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#2a1b2e;--panel:#3b2643;--raise:#523759;--line:#6d4c74;--text:#f6ecd6;--soft:#cdb9c9;--gold:#f0bd55;--blue:#3f74d8;--red:#e0584a}
+*{box-sizing:border-box;min-width:0;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:500 16px/1.35 "Pixelify Sans",ui-rounded,"Trebuchet MS",sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+canvas{image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+#game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.btn{background:var(--raise);border-radius:4px;padding:8px 16px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.12)}
+.btn:active{box-shadow:inset 0 3px 0 rgba(0,0,0,.3);transform:translateY(1px)}
+.btn.main{background:var(--gold);color:var(--ink);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="game">
+<style>
+header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
+.res{display:flex;align-items:center;gap:14px}
+.res span{display:flex;align-items:center;gap:6px;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.res small{font-size:14px;color:var(--soft);font-weight:500}.res small.bad{color:#ff9a86}
+.res button{margin-left:auto;width:44px;display:grid;place-items:center}
+#year{position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:26px;border-radius:3px;overflow:hidden;font-size:14px;color:#1f1524;font-weight:600}
+#year i{font-style:normal;display:grid;place-items:center}
+#year i:nth-child(1){background:#a9d076}#year i:nth-child(2){background:#f2cf5b}#year i:nth-child(3){background:#e78f45}#year i:nth-child(4){background:#d5e4f2}
+#hand{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 2px var(--ink)}
+#past{position:absolute;inset:0 auto 0 0;background:rgba(42,27,46,.55)}
+#when{font-size:14px;color:var(--soft);text-align:center}
+#when b{color:var(--text);font-weight:600}#when.warn b{color:#ffb09f}
+@media(min-width:760px){header{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:20px}#when{order:3}.res button{margin-left:0}}
+</style>
+<header>
+  <div class="res"><span id="gold"></span><span id="food"></span><span id="horses"></span><button id="pause" aria-label="Pause and menu"></button></div>
+  <div id="year"><i>Spring</i><i>Summer</i><i>Autumn</i><i>Winter</i><div id="past"></div><div id="hand"></div></div>
+  <div id="when"></div>
+</header>
+<style>
+#stage{position:relative;overflow:hidden;background:#4b6b3a;touch-action:none}
+#view{position:absolute;left:0;top:0;transform-origin:0 0}
+#mini{position:absolute;right:8px;top:8px;width:72px;height:120px;border:2px solid var(--ink);border-radius:3px;touch-action:none}
+#banner{position:absolute;left:0;right:0;top:26%;text-align:center;pointer-events:none;background:rgba(42,27,46,.86);padding:12px 20px 14px;opacity:0;transition:opacity .5s}
+#banner.on{opacity:1}#banner b{display:block;font:400 54px/1 "Jacquard 24","Pixelify Sans",serif}
+#news{position:absolute;left:8px;top:8px;right:92px;display:grid;gap:5px;justify-items:start;pointer-events:none}
+#news button{pointer-events:auto;text-align:left;background:rgba(42,27,46,.92);border-radius:4px;padding:6px 10px;min-height:36px;font-size:15px;line-height:1.25}
+#news .bad{background:#8f2b31}#news .good{background:#28539c}
+#tip{position:absolute;left:8px;right:8px;bottom:8px;max-width:520px;margin:auto;background:var(--text);color:var(--ink);border-radius:4px;padding:4px 4px 4px 12px;display:flex;align-items:center;gap:6px;font-size:16px}
+#tip p{flex:1;padding:6px 0}#tip button{width:44px;font-size:20px}
+</style>
+<main id="stage"><canvas id="view"></canvas><canvas id="mini" width="108" height="180" aria-label="Map"></canvas><div id="news" aria-live="polite"></div><div id="banner"><b></b><span></span></div><div id="tip" hidden><p></p><button aria-label="Hide tips">×</button></div></main>
+<style>
+#dock{background:var(--ink);padding:7px 8px 9px;display:grid;gap:7px}
+#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;width:50px;height:54px;background:var(--panel);border-radius:4px;position:relative;display:grid;place-items:center;font-size:15px;font-weight:600}
+#chips button.on{background:var(--blue);box-shadow:0 0 0 2px var(--gold) inset}
+#chips .bar{position:absolute;left:5px;right:5px;bottom:4px;height:5px;background:#1c1120}#chips .bar i{display:block;height:100%;background:#8fd06a}
+#chips .mark{position:absolute;right:3px;top:3px}
+#acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#acts button{background:var(--raise);border-radius:4px;min-height:56px;padding:5px 6px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.1);line-height:1.15;font-size:16px}
+#acts button small{display:flex;justify-content:center;align-items:center;gap:4px;font-size:14px;color:var(--soft);margin-top:3px}
+#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
+#line{font-size:15px;color:var(--text);min-height:20px;text-align:center}
+@media(min-width:760px){#dock{grid-template-columns:minmax(0,1fr) 420px;align-items:center}#line{order:3;grid-column:1/-1}}
+@media(max-height:460px) and (min-width:560px){#dock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 8px}#line{display:none}#year{color:transparent}#acts button{min-height:46px}#chips button{height:46px}header{padding:2px 10px}#mini{width:54px;height:90px}}
+</style>
+<footer id="dock"><div id="chips"></div><div id="line"></div><div id="acts"></div></footer>
+</div>
+<style>
+.over{position:fixed;inset:0;display:grid;z-index:5}
+#title{background:#6fb0d8}
+#title canvas{position:absolute;inset:0}
+#title .card{position:relative;align-self:start;justify-self:center;text-align:center;padding:max(5vh,20px) 20px 0;max-width:560px;width:100%;color:var(--ink)}
+h1{font:400 clamp(58px,17.5vw,104px)/.82 "Jacquard 24","Pixelify Sans",serif;margin-bottom:14px}
+#title p{font-size:17px;font-weight:500;max-width:34ch;margin:0 auto}
+#title .go{position:absolute;left:0;right:0;bottom:0;padding:16px 16px 20px;background:var(--ink);display:grid;gap:10px;justify-items:center}
+#title .go>*{width:100%;max-width:440px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);border-radius:4px;overflow:hidden}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--ink);font-weight:700}
+#start{min-height:56px;font-size:20px}
+#title small{font-size:14px;color:var(--soft);text-align:center}
+.sheet{background:rgba(28,17,32,.72);place-items:center;padding:16px;overflow:auto}
+.sheet>div{background:var(--panel);border-radius:6px;padding:20px;width:100%;max-width:420px;display:grid;gap:12px;box-shadow:0 0 0 3px var(--line)}
+h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
+.sheet dl{display:grid;grid-template-columns:1fr auto auto;gap:5px 18px;font-variant-numeric:tabular-nums}
+.sheet dt{color:var(--soft)}.sheet dd{text-align:right;min-width:42px}
+.sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet ul{padding-left:18px;display:grid;gap:5px;font-size:15px}
+@media(max-height:460px) and (min-width:560px){h1{font-size:46px;margin-bottom:4px}#title .card{padding-top:8px}#title .go{padding:8px 16px;gap:6px}#title small{display:none}}
+</style>
+<section id="title" class="over"><canvas id="scene"></canvas>
+  <div class="card"><h1>Riders and Seasons</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><button id="start" class="btn main">Begin the year</button><small>A match lasts up to 16 minutes. Best with sound on.</small></div>
+</section>
+<section id="menu" class="over sheet" hidden><div><h2>Paused</h2>
+  <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If both kings live to the year's end, whoever holds more villages wins.</li></ul>
+  <div class="two"><button class="btn" id="tmusic"></button><button class="btn" id="tsound"></button></div>
+  <button class="btn main" id="back">Return to the field</button><button class="btn" id="quit">Give up this match</button></div></section>
+<section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button></div></section>
+<script src="src/sim.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/art.js"></script>
+<script src="src/music.js"></script>
+<script src="src/title.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

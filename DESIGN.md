@@ -40,16 +40,22 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 - One palette per season, so the time of year is obvious at a glance.
 - One classy medieval main theme to start. Seasonal variations of it can come later.
 
-## First prototype
+## Playable demo
 
-One small map with a king, two squads, one enemy squad, riders and a river that freezes. No economy, menus or multiplayer.
+One map, one player against a computer rival, one 16 minute year. It includes a light economy (gold, food and six villages), three kinds of squad, riders, all four seasons and three difficulty levels.
 
-It answers one question: **is commanding by messenger fun?** If not, we change the delay, the king's radius or the idea itself before building more.
+It answers one question: **is commanding by messenger fun?** If not, we change the delay, the king's ring or the idea itself before building more.
+
+Choices made for the demo, all open to change:
+
+- It runs in the browser.
+- A year is 16 minutes, four per season. The river freezes 20 seconds into winter and thaws 45 seconds before the end.
+- It works in portrait and landscape.
+- If a king dies, his side loses.
 
 ## Still to decide
 
-- Engine, and whether to launch in the browser or in app stores first
-- Match length
-- Portrait or landscape
-- What happens when a king dies
-- Single-player, multiplayer or both
+- Whether to stay in the browser or move to app stores
+- Campaign, multiplayer or both
+- More maps, factions and buildings
+- Whether to hide the enemy behind fog of war

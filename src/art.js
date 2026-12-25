@@ -1,0 +1,178 @@
+// All pixel art, drawn in code: sprites from little text grids, land from noise.
+(function (root) {
+  'use strict';
+  const Sim = root.Sim, { T, W, H } = Sim;
+  const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+  const BASE = { k: '#2a1b2e', s: '#e8b48a', m: '#b9c0cf', M: '#e6eaf2', w: '#f2efe6', b: '#7a4c2c', B: '#9c6a3c', g: '#e9b44c', G: '#fbe08a', h: '#8a5636', H: '#6a3f2a', y: '#d9c39a' };
+  const TEAM = [{ T: '#3f74d8', t: '#274a9c', L: '#84aaf2' }, { T: '#d8473a', t: '#932a30', L: '#f29078' }];
+
+  function paint(c, rows, pal, ox, oy) {
+    const g = c.getContext('2d');
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const p = pal[r[x]]; if (p) { g.fillStyle = p; g.fillRect(ox + x, oy + y, 1, 1); } } });
+  }
+  function both(c) {       // [facing right, facing left]
+    const f = canvas(c.width, c.height), g = f.getContext('2d');
+    g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return [c, f];
+  }
+
+  const LEGS = [['..kbkbk....', '..kbkbk....', '..kk.kk....'], ['..kbbk.....', '.kbkkbk....', '.kk..kk....']];
+  const BODY = {
+    spear: ['..kkk....w.', '.kmmMk...m.', '.kmmmk...b.', '.kkssk...b.', '..kssk...b.', '.kTTTTk..b.', 'kTLTTTtkkb.', 'kTTTTTtssb.', 'kTgTTttkkb.', '.kTTttk..b.', '.kttttk..b.'],
+    archer: ['...kk......', '..kTTk..k..', '.kTTTTk.bk.', '.kTkssk..bk', '..kkssk..wb', '.kkTTTkkkwb', 'kgkLTTtsswb', 'kgkTTTtkkwb', 'kgkTTttk.bk', '.kkTttk.bk.', '..kttk..k..']
+  };
+  const HORSE = ['................kk..', '...............khhk.', '..............khhhhk', '..kkkkkkkkkkkkhhhkhk', '.khhhhhhhhhhhhhhk.k.', 'khkhhhhhhhhhhhhk....', 'kHkhhhhhhhhhhhHk....', 'kk.kHhhhhhhhhHk.....'];
+  const HLEGS = [['....khkHk.khkHk.....', '....khkHk.khkHk.....', '....khkkk.khkkk.....', '....kk....kk........'], ['...khkkHk.khkkHk....', '..khk..kHkkhk.kHk...', '.khk....kkhk...khk..', '.kk......kk.....kk..']];
+  const TOP = {
+    knight: ['..kkkk....w', '.kmMMmk...w', '.kmmkkk..b.', '.kmmmmk..b.', 'kTTTTTk.b..', 'kTLTTTtkb..', 'kTTgTTtsb..', '.kTTTtkbk..', '..kttk.....'],
+    king: ['.G.G.G.....', '.GGGGG.....', '.ksssk...M.', '.kysyk..M..', 'gTTTTTk.M..', 'gTLGTTtkM..', 'gTTGTTtsg..', 'gTTTTtk....', 'ggkttk.....'],
+    rider: ['...kkk.....', '..kbbbk.LT.', '..kkssk.LTT', '...kssk.bT.', '..kTTTk.b..', '.kBTTTtkb..', '.kBTTTtsb..', '..kTTtkb...', '..kttk.....']
+  };
+  const COATS = { knight: { h: '#6b5a58', H: '#4a3d42' }, king: { h: '#ece5d8', H: '#bfb4ac' }, rider: { h: '#a9683a', H: '#7c4629' } };
+
+  const sprites = [0, 1].map(side => {
+    const out = {}, pal = Object.assign({}, BASE, TEAM[side]);
+    for (const k in BODY) out[k] = LEGS.map(l => { const c = canvas(11, 14); paint(c, BODY[k], pal, 0, 0); paint(c, l, pal, 0, 11); return both(c); });
+    for (const k in TOP) out[k] = HLEGS.map((l, i) => {
+      const c = canvas(22, 20), p = Object.assign({}, pal, COATS[k]);
+      paint(c, HORSE, p, 1, 8 - 0); paint(c, l, p, 1, 16);
+      if (k !== 'rider') {                                     // a cloth in the lord's colours
+        const g = c.getContext('2d');
+        g.fillStyle = pal.T; g.fillRect(5, 12, 9, 4); g.fillStyle = pal.t; g.fillRect(5, 15, 9, 1);
+        g.fillStyle = k === 'king' ? BASE.g : pal.L; for (let x = 5; x < 14; x += 2) g.fillRect(x, 16, 1, 1);
+      }
+      paint(c, TOP[k], p, 5, 2 + (i ? 0 : 0)); return both(c);
+    });
+    return out;
+  });
+
+  // ----------------------------------------------------------- buildings
+  function box(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+  function stone(g, x, y, w, h) {
+    box(g, x, y, w, h, '#2a1b2e'); box(g, x + 1, y + 1, w - 2, h - 2, '#a9a3a6');
+    box(g, x + 1, y + 1, 2, h - 2, '#c9c4c2'); box(g, x + w - 4, y + 1, 3, h - 2, '#7f7886');
+    for (let j = 0; j < h - 4; j += 4) for (let i = (j / 4) % 2 * 3; i < w - 5; i += 7) box(g, x + 2 + i, y + 3 + j, 3, 1, '#8d8790');
+  }
+  function crown(g, x, y, w) { for (let i = 0; i < w; i += 4) { box(g, x + i, y - 3, 3, 4, '#2a1b2e'); box(g, x + i, y - 2, 2, 3, '#c9c4c2'); } }
+  function keepArt(side, snow) {
+    const c = canvas(72, 76), g = c.getContext('2d'), t = TEAM[side];
+    box(g, 3, 70, 66, 5, 'rgba(30,20,40,.28)');
+    stone(g, 22, 12, 28, 40); crown(g, 22, 12, 28);
+    stone(g, 10, 38, 52, 34); crown(g, 14, 38, 44);
+    stone(g, 3, 28, 16, 45); crown(g, 2, 28, 18); stone(g, 53, 28, 16, 45); crown(g, 52, 28, 18);
+    box(g, 29, 53, 14, 19, '#2a1b2e'); box(g, 31, 52, 10, 2, '#2a1b2e'); box(g, 31, 55, 10, 17, '#5a3724');
+    for (let i = 32; i < 41; i += 3) box(g, i, 55, 1, 17, '#3d2420'); box(g, 31, 61, 10, 1, '#2a1b2e');
+    for (const [x, y] of [[9, 38], [59, 38], [33, 20], [9, 52], [59, 52]]) { box(g, x, y, 3, 6, '#2a1b2e'); box(g, x + 1, y + 1, 1, 4, '#fbe08a'); }
+    for (const x of [21, 45]) { box(g, x, 44, 7, 15, '#2a1b2e'); box(g, x + 1, 45, 5, 12, t.T); box(g, x + 1, 45, 1, 12, t.L); box(g, x + 2, 48, 3, 3, BASE.g); box(g, x + 1, 57, 2, 2, t.T); box(g, x + 4, 57, 2, 2, t.t); }
+    if (snow) for (const [x, y, w] of [[23, 9, 26], [3, 25, 16], [53, 25, 16], [20, 37, 32]]) { box(g, x, y, w, 2, '#fff'); box(g, x + 2, y + 2, w - 6, 1, '#d9e5f2'); }
+    return c;
+  }
+  function cottageArt(kind, snow) {
+    const c = canvas(20, 22), g = c.getContext('2d'), r = snow ? ['#f7fafd', '#d6e2ef', '#b9c9dc'] : kind ? ['#c2603f', '#a04a35', '#7c3730'] : ['#d2a955', '#b38a40', '#8f6a34'];
+    box(g, 2, 20, 17, 2, 'rgba(30,20,40,.25)');
+    box(g, 2, 10, 16, 11, '#2a1b2e'); box(g, 3, 11, 14, 9, '#eadcc0'); box(g, 13, 11, 4, 9, '#c9b694');
+    box(g, 3, 14, 14, 1, '#7a4c2c'); box(g, 7, 11, 1, 9, '#7a4c2c'); box(g, 9, 14, 4, 6, '#5a3724'); box(g, 4, 16, 2, 2, '#fbe08a'); box(g, 14, 16, 2, 2, '#fbe08a');
+    for (let y = 0; y < 9; y++) { const w = 6 + y * 1.6 | 0, x = 10 - (w >> 1) - 1; box(g, x - 1, 2 + y, w + 4, 1, '#2a1b2e'); box(g, x, 2 + y, w + 2, 1, y % 3 === 2 ? r[1] : r[0]); box(g, x + w - 1, 2 + y, 3, 1, r[2]); }
+    box(g, 14, 0, 3, 5, '#2a1b2e'); box(g, 15, 1, 1, 4, '#8d8790');
+    return c;
+  }
+
+  // --------------------------------------------------------------- trees
+  const LEAF = [
+    [['#8cc45a', '#6aa646', '#477f3a'], ['#f3b6c6', '#e08fa9', '#b0637f'], ['#a5cf5c', '#7eb146', '#557f38']],
+    [['#5fa443', '#42843a', '#2b6234'], ['#74b04a', '#4f8f3c', '#336b34'], ['#5fa443', '#3f7d38', '#2b6234']],
+    [['#eda03f', '#cf7431', '#96492c'], ['#d9543a', '#ac3a31', '#742a30'], ['#efc04e', '#cf9336', '#94642c']]
+  ];
+  function treeArt(q, v) {
+    const c = canvas(24, 30), g = c.getContext('2d'), pine = v === 3;
+    box(g, 6, 27, 13, 3, 'rgba(30,20,40,.25)');
+    box(g, 10, 19, 4, 10, '#2a1b2e'); box(g, 11, 19, 2, 9, q === 3 && !pine ? '#4b3442' : '#7a4c2c');
+    if (pine) {
+      const p = q === 3 ? ['#f4f8fc', '#3f6f5b', '#2a5148'] : ['#4f8f5a', '#377048', '#25533d'];
+      for (let l = 0; l < 3; l++) for (let y = 0; y < 9; y++) { const w = 1 + y + l * 1.4 | 0, yy = 1 + l * 6 + y; box(g, 12 - w - 1, yy, w * 2 + 2, 1, '#2a1b2e'); box(g, 12 - w, yy, w * 2, 1, y < 3 + l % 2 ? p[0] : p[1]); box(g, 12 + (w >> 1), yy, w - (w >> 1), 1, p[2]); }
+      return c;
+    }
+    if (q === 3) {
+      const twig = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) { const px = Math.round(x + dx * i), py = Math.round(y + dy * i); box(g, px, py, i < n * 0.4 ? 2 : 1, 1, '#4b3442'); if (i % 3 && Math.abs(dx) > 0.3) box(g, px, py - 1, 1, 1, '#fff'); } };
+      box(g, 11, 8, 2, 12, '#4b3442'); const m = v % 2 ? -1 : 1;
+      twig(12, 18, 0.8 * m, -0.75, 10); twig(12, 15, -0.85 * m, -0.7, 10); twig(12, 10, 0.55 * m, -0.9, 8); twig(12, 9, -0.4 * m, -1, 8);
+      twig(12 + 5 * m, 13, 0.95 * m, -0.2, 5); twig(12 - 5 * m, 11, -0.9 * m, -0.1, 5); twig(12 + 3 * m, 15, 0.1, -1, 6);
+      return c;
+    }
+    const p = LEAF[q][v], blobs = [[[12, 10, 9], [7, 13, 6], [17, 13, 6]], [[11, 9, 8], [16, 12, 7], [7, 14, 5]], [[12, 8, 7], [8, 13, 7], [16, 14, 6]]][v];
+    const inside = (x, y, d) => blobs.some(b => Math.hypot(x - b[0], y - b[1]) < b[2] + d);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      if (!inside(x, y, 0)) { if (inside(x, y, 1)) box(g, x, y, 1, 1, '#2a1b2e'); continue; }
+      const s = (x - 12) * 0.5 + (y - 10) + (Sim.hash(x + v * 31, y) - 0.5) * 6;
+      box(g, x, y, 1, 1, s < -3 ? p[0] : s < 4.5 ? p[1] : p[2]);
+    }
+    return c;
+  }
+  const trees = [0, 1, 2, 3].map(q => [0, 1, 2, 3].map(v => treeArt(q, v)));
+
+  // ---------------------------------------------------------------- land
+  const LAND = [
+    { grass: ['#6ba047', '#78b04f', '#86bd59'], road: ['#b8955f', '#cbaa72', '#a07f50'], shore: '#a8935c', dots: ['#fff', '#f7c5d5', '#f6e27a'] },
+    { grass: ['#4f8c3b', '#5b9b41', '#69a848'], road: ['#c4a267', '#d6b77c', '#ab8953'], shore: '#cdb57a', dots: ['#e6d34f', '#8fc756', '#d94f45'] },
+    { grass: ['#8d8a3c', '#9f9843', '#b2a64e'], road: ['#a9854f', '#bd9961', '#8f6e43'], shore: '#b89e64', dots: ['#d9702f', '#c3472f', '#edb03f'] },
+    { grass: ['#cfdbea', '#e0e9f3', '#f1f5fa'], road: ['#bdb6bd', '#cdc8cd', '#a9a2ae'], shore: '#c3cbd9', dots: ['#fff', '#b9c8dd', '#fff'] }
+  ];
+  const WATER = { flood: ['#22598c', '#2d6ba2', '#3f80b6'], low: ['#2f78a8', '#3d8cba', '#5ba6cb'], ice: ['#a9d2e6', '#c3e3f0', '#dff2f9'] };
+  const FIELD = [['#8a6038', '#73502f', '#7fb04c'], ['#6da03c', '#548531', '#93bf4f'], ['#e3b548', '#c4933a', '#f5d673'], ['#dbe3ee', '#a99a92', '#f4f7fb']];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.length === 4 ? h[(i + 1) / 2] + h[(i + 1) / 2] : h.substr(i, 2), 16));
+
+  const landCache = {};
+  function land(q, river) {
+    const key = q + river; if (landCache[key]) return landCache[key];
+    const c = canvas(W * T, H * T), g = c.getContext('2d'), img = g.createImageData(c.width, c.height), px = img.data;
+    const L = LAND[q], P = { grass: L.grass.map(rgb), road: L.road.map(rgb), shore: rgb(L.shore), dots: L.dots.map(rgb), water: WATER[river].map(rgb) };
+    const widths = { flood: 1.95, low: 1.5, ice: 1.7 }, { hash, noise } = Sim;
+    const rd = []; for (let y = 0; y <= H * 2; y++) for (let x = 0; x <= W * 2; x++) rd.push(Sim.roadDist(x / 2 - 0.5, y / 2 - 0.5));
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      const fx = x / T, fy = y / T, h = hash(x, y), n = noise(fx * 0.55, fy * 0.55) * 0.7 + noise(x / 5, y / 5) * 0.3;
+      const even = (x + y) & 1, i = (y * c.width + x) * 4;
+      const level = v => v < 0.4 ? 0 : v < 0.46 ? even : v < 0.62 ? 1 : v < 0.67 ? 1 + even : 2;
+      const wob = (noise(fx * 1.3 + 9, fy * 1.3) - 0.5) * 0.7;
+      const river2 = Math.abs(fy - 0.5 - Sim.riverY(fx - 0.5)) + wob * 0.6, wide = widths[river];
+      const hx = Math.min(W * 2 - 1, fx * 2 | 0), hy = Math.min(H * 2 - 1, fy * 2 | 0), ax = fx * 2 - hx, ay = fy * 2 - hy, k = hy * (W * 2 + 1) + hx, s = W * 2 + 1;
+      const road = (rd[k] * (1 - ax) + rd[k + 1] * ax) * (1 - ay) + (rd[k + s] * (1 - ax) + rd[k + s + 1] * ax) * ay + wob * 0.5;
+      const ford = (fx > 4.9 && fx < 7.1) || (fx > 28.9 && fx < 31.1);
+      let col;
+      if (river2 < wide) {
+        col = P.water[level(noise(fx * 0.9 + 5, fy * 2.2) * 0.8 + 0.1)];
+        if (river === 'ice' && Math.abs(noise(fx * 0.8, fy * 0.8 + 50) - 0.5) < 0.012) col = [255, 255, 255];
+        if (river === 'low' && ford) col = noise(x / 4, y / 3 + 80) > 0.52 ? (even ? [168, 160, 150] : [146, 138, 134]) : [120, 176, 196];
+        if (river2 > wide - 0.12 && river !== 'ice') col = [206, 230, 240];
+      } else if (river2 < wide + 0.35) col = P.shore.map(v => v - (h > 0.75 ? 14 : 0));
+      else if (road < 0.62) col = P.road[h > 0.93 ? 2 : level(n) > 1 ? 1 : 0];
+      else if (road < 0.74 && even) col = P.road[2];
+      else { col = P.grass[level(n)]; if (h > 0.985) col = P.grass[2].map(v => Math.min(255, v + 12)); else if (h < 0.0032 && (q !== 2 || h < 0.0026)) col = P.dots[(h * 1e6 | 0) % 3]; else if (h < 0.02) col = P.grass[0].map(v => v - 12); }
+      px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    // the stone and timber bridge
+    const by = Sim.riverY(17.5) * T + 8;
+    box(g, 17 * T - 3, by - 34, 38, 70, 'rgba(20,15,40,.35)'); box(g, 17 * T - 2, by - 35, 36, 68, '#2a1b2e');
+    for (let y = 0; y < 66; y += 4) { box(g, 17 * T, by - 34 + y, 32, 3, y % 8 ? '#a8794a' : '#96683f'); if (q === 3) box(g, 17 * T + 3 + (y * 7) % 9, by - 34 + y, 15, 2, '#eef3f9'); }
+    for (const x of [17 * T - 2, 19 * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
+    // ploughed fields beside each village
+    for (const v of Sim.VILLAGES) for (const s of [-1, 1]) {
+      const x = (v.tx + 0.5) * T + (s < 0 ? -58 : 30), y = v.ty * T - 14, F = FIELD[q];
+      if (Sim.roadDist(v.tx + s * 2.8, v.ty) < 0.7 && s < 0 === false) continue;
+      box(g, x - 1, y - 1, 30, 36, 'rgba(40,25,30,.35)');
+      for (let r = 0; r < 34; r++) for (let i = 0; i < 28; i++) { const z = hash(i + v.tx * 9, r + v.ty * 7); box(g, x + i, y + r, 1, 1, r % 4 === 3 ? F[1] : z > 0.8 ? F[2] : F[0]); }
+    }
+    return landCache[key] = c;
+  }
+
+  // -------------------------------------------------------------- props
+  const props = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Sim.grid[y * W + x] === Sim.TREE) {
+    const h = Sim.hash(x * 3 + 1, y * 5 + 2);
+    props.push({ x: x * T + 8 + (Sim.hash(x, y + 99) - 0.5) * 7 | 0, y: y * T + 14 + (h * 5 | 0), v: h < 0.24 ? 0 : h < 0.32 ? 1 : h < 0.62 ? 2 : 3 });
+  }
+  props.sort((a, b) => a.y - b.y);
+
+  root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, LAND, WATER, box,
+    keeps: [0, 1].map(s => [keepArt(s, false), keepArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+})(self);
