@@ -404,20 +404,21 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   $('#start').onclick = () => { store.set('save', null); begin(); };
   $('#resume').onclick = () => { const s = unpack(store.get('save')); s ? begin(s) : toTitle(); };
   $('#pause').innerHTML = img('bars', 24); $('#pause').onclick = () => mode === 'look' ? $('#end').hidden = false : pause(true); $('#back').onclick = () => pause(false);
-  $('#quit').onclick = () => { if (duel) { tell({ k: 'quit' }); const l = link; link = null; setTimeout(() => l && l.close(), 400); } else store.set('save', null); toTitle(); };
+  $('#quit').onclick = () => { if (duel) { const l = link; for (const t of [0, 200, 500]) setTimeout(() => l && l.send({ k: 'quit' }), t); link = null; setTimeout(() => l && l.close(), 900); } else store.set('save', null); toTitle(); };
   $('#again').onclick = () => duel ? again() : toTitle(); $('#leave').onclick = () => $('#quit').onclick(); $('#look').onclick = () => { $('#end').hidden = true; };
   const labels = () => { $('#tmusic').textContent = 'Music ' + (Music.on.music ? 'on' : 'off'); $('#tsound').textContent = 'Sounds ' + (Music.on.sound ? 'on' : 'off'); };
   for (const k of ['music', 'sound']) { if (store.get(k) === '0') Music.set(k, false); $('#t' + k).onclick = () => { Music.set(k, !Music.on[k]); store.set(k, Music.on[k] ? '1' : '0'); labels(); }; }
   document.addEventListener('visibilitychange', () => {
+    if (link && !document.hidden) link.wake();
     if (duel) { tell({ k: 'hold', on: document.hidden }); duel.heard = performance.now(); } else if (document.hidden) pause(true);
     Music.sleep(document.hidden);
   });
-  addEventListener('pagehide', keep);
+  addEventListener('pagehide', keep); addEventListener('pageshow', () => { if (link) link.wake(); });
 
   // --------------------------------------------------------- playing a friend
   // The host's browser runs the match and sends the field to the guest four
   // times a second. The guest sends orders, and guesses the motion in between.
-  const PROTO = 1, WEB = 'https://joikerlol.github.io/riders-and-seasons/';
+  const PROTO = 3, WEB = 'https://joikerlol.github.io/riders-and-seasons/';
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
     $('#friend').hidden = !yes; if (!yes) return;
@@ -428,37 +429,33 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function mark(code) { try { history.replaceState(null, '', location.pathname + location.search + (code ? '#join-' + code : '')); } catch (e) {} }   // so a reload can rejoin
   function hangUp() { $('#wait').hidden = true; if (!link && !duel) return; if (link) link.close(); link = duel = null; mark(''); }
   function tell(m) {
-    if (!link || !link.up) return false;
-    if (m.k === 'o' || m.k === 't') { m.n = duel.seq + 1; if (!link.send(m)) return false; duel.seq++; duel.sentAt = performance.now(); return true; }
+    if (!link) return false; if (duel) m.g = duel.no;
+    if (m.k === 'o' || m.k === 't') { m.n = ++duel.seq; duel.sentAt = performance.now(); duel.todo.push({ m, at: duel.sentAt }); link.send(m); return true; }   // sent again until the host confirms it
     return link.send(m);
   }
-  const WHY = { server: 'Could not reach the connection service. Check your internet and try again.', nobody: 'No match is waiting with that code. Check the letters with your friend.', busy: 'That match already has two players.',
-    taken: 'That code is in use. Try again.', blocked: 'Could not connect the two devices. Try with both on Wi-Fi, or both on mobile data.' };
   function connect(host, code) {
-    if (link) link.close(); let greeted = false; Music.start();
-    const me = link = host ? Net.host(on()) : Net.join(code, on());
-    function on() {
-      const mine = f => (...a) => { if (!me || link === me) f(...a); };
-      return {
-        ready: mine(c => { if (duel) return; $('#fpick').hidden = true; $('#fhost').hidden = false; $('#fcode').textContent = c; status('Waiting for your friend to join. Keep this page open.'); }),
-        open: mine(() => { link.send({ k: 'hi', v: PROTO }); if (duel) { duel.heard = performance.now(); duel.away = false; if (!ME) duel.at = 0; } else status('Connected. Starting the match.'); }),
-        lost: mine(() => { if (duel && duel.gone) return; if (!duel) status('The connection dropped. Trying again.'); if (!host) setTimeout(mine(() => link.redial()), 1500); }),
-        fail: mine(why => { if (duel) { if (duel.gone) return; if (!host && why !== 'busy') setTimeout(mine(() => link.redial()), 3000); return; } link.close(); link = null; $('#fpick').hidden = false; $('#fhost').hidden = true; status(WHY[why] || WHY.server, true); }),
-        data: mine(m => {
-          if (duel) duel.heard = performance.now();
-          if (m.k === 'hi') {
-            if (m.v !== PROTO) { link.close(); link = null; if (duel) toTitle(); friendly(true); return status('You are on different versions of the game. Both reload the page, then try again.', true); }
-            if (host && !greeted) { greeted = true; duelStart(); }
-          } else if (m.k === 's' && !host && m.s) receive(m); else if (duel) hear(m, host);
-        })
-      };
-    }
+    if (link) link.close(); Music.start();
+    const only = f => (...a) => { if (link === me) f(...a); }, on = {
+      ready: only(c => { if (!host || duel) return; $('#fpick').hidden = true; $('#fhost').hidden = false; $('#fcode').textContent = c; status('Waiting for your friend to join. You can leave to send the code, then come back here.'); }),
+      waiting: only((ms, reached) => {
+        if (duel || ms < 6000) return;
+        if (!reached) status('Cannot reach the connection service yet. Still trying.', true);
+        else if (!host) status('Still looking. Ask your friend to open the game and stay on the screen that shows the code.');
+        else if ($('#fstat').className) status('Waiting for your friend to join.');
+      }),
+      open: only(() => { if (duel) { duel.heard = performance.now(); duel.away = false; if (!ME) duel.at = 0; } else if (host) duelStart(); else status('Found your friend. Starting the match.'); }),
+      fail: only(why => { if (duel) return; link.close(); link = null; $('#fpick').hidden = false; $('#fhost').hidden = true; status(why === 'busy' ? 'That match already has two players.' : 'You are on different versions of the game. Both reload the page, then try again.', true); }),
+      data: only(m => { if (duel) { duel.heard = performance.now(); duel.away = m.k === 'hold' && !!m.on; } if (m.k === 's') { if (!host && m.s) receive(m); } else if (duel) hear(m, host); })
+    };
+    const me = link = host ? Net.host(PROTO, on) : Net.join(code, PROTO, on);
   }
-  function duelStart() { const n = duel ? duel.no + 1 : 1; ME = 0; duel = { no: n, seq: 0, ack: 0, heard: performance.now(), at: 0, out: [], away: false }; begin(Sim.newMatch({ versus: true }), true); }
+  function duelStart() { const n = duel ? duel.no + 1 : 1; ME = 0; duel = { no: n, seq: 0, ack: 0, heard: performance.now(), at: 0, out: [], count: 0, away: false }; begin(Sim.newMatch({ versus: true }), true); }
   function receive(m) {
     const now = performance.now();
-    if (!duel || duel.no !== m.m) { ME = 1; mark(link.code); duel = { no: m.m, seq: 0, ack: 0, heard: now, inbox: [], away: false }; m.s.events = []; begin(m.s, true); }
-    if (Array.isArray(m.e)) duel.inbox.push(...m.e);
+    if (!duel || duel.no !== m.m) { ME = 1; mark(link.code); duel = { no: m.m, seq: m.a | 0, got: 0, todo: [], heard: now, inbox: [], away: false }; m.s.events = [];
+      for (const e of m.e || []) duel.got = Math.max(duel.got, e.i); if (m.s.over) duel.inbox.push(Object.assign({ e: 'over' }, m.s.over)); begin(m.s, true); }
+    for (const e of Array.isArray(m.e) ? m.e : []) if (e && e.i > duel.got) { duel.got = e.i; duel.inbox.push(e.v); }
+    duel.todo = duel.todo.filter(t => t.m.n > m.a); if (m.r) wants();
     if (m.a < duel.seq && now - duel.sentAt < 1500) return;      // sent before our last order arrived
     m.s.events = []; S = m.s; duel.stop = false;
   }
@@ -467,36 +464,40 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (S.over) { S.over = null; S.units = before; duel.stop = true; }
   }
   function hear(m, host) {
-    if (m.k === 'hold') duel.away = !!m.on;
-    else if (m.k === 'again') { duel.theirs = true; if (!duel.mine) { $('#again').textContent = 'Your friend is ready. Play again'; } else if (host) duelStart(); }
+    if (m.k === 'p') { if (m.g !== duel.no) return; duel.out = duel.out.filter(e => e.i > m.e); if (m.r) { wants(); if (duel.mine && host) duelStart(); } }
     else if (m.k === 'quit') { const w = ME; if (!S.over) { S.over = { winner: w, why: 'left' }; (duel.inbox || S.events).push({ e: 'over', winner: w, why: 'left' }); } duel.gone = true; $('#again').disabled = true; $('#again').textContent = 'Your friend has left'; }
-    else if (host && !S.over && (m.k === 'o' || m.k === 't')) {
-      if (m.n > duel.ack) duel.ack = m.n;
+    else if (host && !S.over && (m.k === 'o' || m.k === 't') && m.g === duel.no) {
+      duel.at = 0;                                    // answer at once
+      if (m.n !== duel.ack + 1) return; duel.ack = m.n;
       if (m.k === 't') { if (['spear', 'archer', 'knight'].includes(m.t)) Sim.train(S, 1, m.t); }
       else {
         const o = m.o || {}, ids = Array.isArray(m.ids) ? m.ids.filter(i => { const u = typeof i === 'number' && Sim.entity(S, i); return u && u.side === 1; }).slice(0, 20) : [], t = o.kind === 'attack' && Sim.entity(S, o.tid);
         if (o.kind === 'go' && isFinite(o.x) && isFinite(o.y)) Sim.issue(S, 1, ids, { kind: 'go', x: clamp(+o.x, 8, WW - 8), y: clamp(+o.y, 8, WH - 8) });
         else if (t && t.side === 0) Sim.issue(S, 1, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join') Sim.issue(S, 1, ids, { kind: o.kind });
       }
-      duel.at = 0;                                    // answer at once
     }
   }
-  function again() { duel.mine = true; $('#again').disabled = true; $('#again').textContent = 'Waiting for your friend'; tell({ k: 'again' }); if (duel.theirs && !ME) duelStart(); }
+  function wants() { if (!duel.mine && !duel.theirs && S.over) $('#again').textContent = 'Your friend is ready. Play again'; duel.theirs = true; }
+  function again() { duel.mine = true; $('#again').disabled = true; $('#again').textContent = 'Waiting for your friend'; if (duel.theirs && !ME) duelStart(); }
   function talk(now) {                                // true while the match must wait
     const quiet = now - duel.heard; let text = '';
     if (mode !== 'look' && !duel.gone) {
-      if (!link || !link.up) text = 'Connection lost. Trying to reach your friend again.'; else if (duel.away) text = 'Your friend has stepped away. The match will wait.'; else if (quiet > 3000) text = 'Waiting for your friend.';
-      if (link && link.up && !duel.away && quiet > 11000) { duel.heard = now; link.hangUp(); }
+      if (duel.away) text = 'Your friend has stepped away. The match will wait.'; else if (!link || !link.up) text = 'Connection lost. Trying to reach your friend again.'; else if (quiet > 3000) text = 'Waiting for your friend.';
     }
     $('#wait').hidden = !text; if (text && $('#wait').textContent !== text) $('#wait').textContent = text;
     return !!text;
   }
   function relay(now) {
-    if (ME) { if (now - (duel.at || 0) > 700) { duel.at = now; tell({ k: 'p' }); } S.events = duel.inbox; duel.inbox = []; return; }
-    if (S.events.length) duel.out = duel.out.concat(S.events).slice(-60);
-    if (now - duel.at < 240 || !link || !link.up || link.crowded()) return;
+    if (document.hidden) return;
+    if (ME) {
+      if (now - (duel.at || 0) > 500) { duel.at = now; tell({ k: 'p', e: duel.got, r: duel.mine ? 1 : 0 }); }
+      for (const t of duel.todo) if (now - t.at > 700) { t.at = now; link && link.send(t.m); }
+      S.events = duel.inbox; duel.inbox = []; return;
+    }
+    for (const v of S.events) duel.out.push({ i: ++duel.count, v }); duel.out = duel.out.slice(-60);
+    if (now - duel.at < 260 || !link) return; duel.at = now;
     const s = Object.assign({}, S, { events: [], sides: S.sides.map(p => Object.assign({}, p, { ai: {} })) });
-    if (link.send({ k: 's', m: duel.no, a: duel.ack, e: duel.out, s })) { duel.at = now; duel.out = []; }
+    link.send({ k: 's', m: duel.no, a: duel.ack, r: duel.mine ? 1 : 0, e: duel.out, s });      // events repeat until the guest confirms them
   }
   $('#duel').onclick = () => friendly(true); $('#fclose').onclick = () => { hangUp(); friendly(false); };
   $('#hostit').onclick = () => { status('Setting up your match.'); connect(true); };

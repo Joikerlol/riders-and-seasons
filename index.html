@@ -106,15 +106,15 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-#code{font:600 24px "Pixelify Sans",ui-rounded,sans-serif;letter-spacing:.16em;text-transform:uppercase;width:100%;height:52px;border:0;border-radius:4px;padding:0 14px;background:var(--text);color:var(--ink);-webkit-user-select:text;user-select:text}
+#code{font:700 22px Verdana,"DejaVu Sans",sans-serif;letter-spacing:.16em;text-transform:uppercase;width:100%;height:52px;border:0;border-radius:4px;padding:0 14px;background:var(--text);color:var(--ink);-webkit-user-select:text;user-select:text}
 #code::placeholder{color:#8a7a86;letter-spacing:0;text-transform:none;font-weight:500;font-size:18px}#code:focus{outline:3px solid var(--gold)}
-#fcode{font:700 52px/1.1 "Pixelify Sans",ui-rounded,sans-serif;letter-spacing:.12em;text-align:center;color:var(--gold);-webkit-user-select:text;user-select:text}
+#fcode{font:700 48px/1.1 Verdana,"DejaVu Sans",sans-serif;letter-spacing:.14em;text-align:center;color:var(--gold);-webkit-user-select:text;user-select:text}
 #friend .part{display:grid;gap:12px}#friend a{color:var(--gold);overflow-wrap:anywhere}#fstat{min-height:22px;color:var(--soft)}#fstat.bad{color:#ffb09f}
 button[disabled]{opacity:.55}
 </style>
 <section id="friend" class="over sheet" hidden><div><h2>Play a friend</h2>
   <div id="fpick" class="part"><p>One of you hosts and plays blue from the south. The other joins with the code and plays red from the north.</p><button class="btn main" id="hostit">Host a match</button><div class="join"><input id="code" maxlength="5" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" id="joinit">Join</button></div></div>
-  <div id="fhost" class="part" hidden><p>Your friend opens the game, taps Play a friend and types this code. Or send them a link.</p><p id="fcode"></p><button class="btn main" id="invite">Send the link</button></div>
+  <div id="fhost" class="part" hidden><p>Your friend opens the game, taps Play a friend and types this code. Or send them the link.</p><p id="fcode"></p><button class="btn main" id="invite">Send the link</button></div>
   <div id="fweb" class="part" hidden><p></p><a target="_blank" rel="noopener">joikerlol.github.io/riders-and-seasons</a></div>
   <p id="fstat" aria-live="polite"></p><button class="btn" id="fclose">Close</button></div></section>
 <section id="menu" class="over sheet" hidden><div><h2 id="mhead">Paused</h2><p id="mnote" hidden>The match goes on while this menu is open.</p>
@@ -130,12 +130,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=2"></script>
-<script src="src/ai.js?v=2"></script>
-<script src="src/art.js?v=2"></script>
-<script src="src/music.js?v=2"></script>
-<script src="src/net.js?v=2"></script>
-<script src="src/title.js?v=2"></script>
-<script src="src/main.js?v=2"></script>
+<script src="src/sim.js?v=3"></script>
+<script src="src/ai.js?v=3"></script>
+<script src="src/art.js?v=3"></script>
+<script src="src/music.js?v=3"></script>
+<script src="src/net.js?v=3"></script>
+<script src="src/title.js?v=3"></script>
+<script src="src/main.js?v=3"></script>
 </body>
 </html>

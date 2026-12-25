@@ -19,7 +19,7 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 
 Tap **Play a friend**, then **Host a match**, and send the link or the five-letter code. The host plays blue, the guest plays red.
 
-The two browsers connect directly. The free PeerJS cloud service only introduces them. The host's browser runs the match, so if the host closes the page, the match ends. Some mobile and work networks block direct connections.
+The two browsers talk through free public MQTT test relays (`broker.emqx.io`, with `broker.hivemq.com` as a second path). Match data on them is public and there is no promise of uptime, which is fine for a demo but not for a release. The host's browser runs the match, so if the host closes the page, the match ends.
 
 When you change any file in `src/`, raise the `?v=` number in `index.html` so players don't get a mix of old and new files. If the messages between players change, raise `PROTO` in `src/main.js` too.
 
