@@ -28,11 +28,15 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 | Autumn | 1x | The last normal harvest before winter. |
 | Winter | 0.5x | Rivers freeze into new attack routes. Armies far from home freeze. |
 
+## Fighting
+
+With equal gold, spearmen beat knights, knights beat archers and archers beat spearmen, each with a good part of the army left. `tools/balance.js` checks this.
+
 ## Food and siege
 
 - All food comes from farmers, a unit you command like any other. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
 - Each side can lead 2 teams of farmers, plus 1 for every village it holds.
-- The trebuchet is the most expensive unit. It is slow, must stand still to set up, outranges a castle and only strikes castles.
+- The trebuchet is the most expensive unit, available from summer so nobody wins by a spring rush. It is slow, must stand still to set up, outranges a castle and only strikes castles.
 
 ## Mobile controls
 

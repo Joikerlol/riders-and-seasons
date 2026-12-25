@@ -335,7 +335,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     } else {
       const n = Sim.squadsOf(S, ME).length, cap = Sim.capOf(S, ME), f = Sim.farmersOf(S, ME).length, fcap = Sim.farmCap(S, ME);
       line = `Raise units: ${n} of ${cap} squads, ${f} of ${fcap} farmers`;
-      h = ['farmer', 'spear', 'archer', 'knight', 'trebuchet'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${Sim.whyNot(S, ME, k) ? 'no' : ''}">${d.name}<small>${img('coin', 14)}${d.cost}</small><small>${d.food ? img('food', 14) + d.food : 'no food'}</small></button>`; }).join('');
+      h = ['farmer', 'spear', 'archer', 'knight', 'trebuchet'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${Sim.whyNot(S, ME, k) ? 'no' : ''}">${d.name}${d.from && Sim.seasonAt(S.t) < d.from ? `<small>from</small><small>${Sim.SEASONS[d.from].toLowerCase()}</small>` : `<small>${img('coin', 14)}${d.cost}</small><small>${d.food ? img('food', 14) + d.food : 'no food'}</small>`}</button>`; }).join('');
     }
     put($('#line'), line); put($('#acts'), h); $('#acts').className = us.length ? '' : 'five';
   }
@@ -349,7 +349,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const b = e.target.closest('button'); if (!b || mode !== 'play') return;
     if (b.dataset.t) {
       const guest = duel && !duel.host, r = guest ? Sim.whyNot(S, ME, b.dataset.t) || (tell({ k: 't', t: b.dataset.t }) ? null : 'link') : Sim.train(S, ME, b.dataset.t);
-      if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say('Not enough food to raise a squad.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else if (r === 'farms') say('Take another village to support more farmers.'); else Music.play('train');
+      if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'early') say('Trebuchets can be built from summer on.'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say('Not enough food to raise a squad.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else if (r === 'farms') say('Take another village to support more farmers.'); else Music.play('train');
     } else if (b.dataset.a === 'none') { sel.clear(); dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else order({ kind: b.dataset.a }, null);
     hud();
   };
@@ -462,7 +462,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 7, PROTO = 7, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 8, PROTO = 8, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {

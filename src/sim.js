@@ -15,13 +15,14 @@
 
   const TYPES = {
     spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 60,  food: 15, power: 1,
-              vs: { knight: 2.2, archer: 1, spear: 1, king: 1, keep: 1, farmer: 1.5, trebuchet: 1.3 } },
+              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1, farmer: 1.5, trebuchet: 1.3 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
-              vs: { spear: 1.5, archer: 1, knight: 0.6, king: 0.8, keep: 0.3, farmer: 1.3, trebuchet: 0.4 } },
-    knight: { name: 'Knights',  men: 6,  hp: 21, dps: 1.15, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
-              vs: { archer: 1.8, spear: 0.7, knight: 1, king: 1, keep: 0.6, farmer: 1.8, trebuchet: 1.6 } },
+              vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.3, farmer: 1.3, trebuchet: 0.4 } },
+    knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
+              vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.45, farmer: 1.3, trebuchet: 1.6 } },
     // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
-    trebuchet: { name: 'Trebuchet', men: 1, hp: 90, dps: 20, speed: 15, range: 150, aggro: 0, cost: 220, food: 40, power: 0.5, vs: { keep: 1 } },
+    // from: the first season it can be built in (1 is summer), so nobody wins by a spring rush.
+    trebuchet: { name: 'Trebuchet', men: 1, hp: 90, dps: 14, speed: 15, range: 150, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
     farmer: { name: 'Farmers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
     king:   { name: 'King',     men: 1,  hp: 320, dps: 7,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3 } }
@@ -271,6 +272,7 @@
   }
   function whyNot(S, side, type) {             // what stops this side raising a squad, if anything
     const d = TYPES[type], p = S.sides[side];
+    if (d.from && seasonAt(S.t) < d.from) return 'early';
     return S.over || p.out || p.gold < d.cost ? 'gold' : (type === 'farmer' ? farmersOf(S, side).length >= farmCap(S, side) : squadsOf(S, side).length >= capOf(S, side)) ? (type === 'farmer' ? 'farms' : 'cap') : p.food < d.food ? 'food' : null;
   }
   function toField(S, u, k) {                 // new farmers set off for the nearest safe field on their own

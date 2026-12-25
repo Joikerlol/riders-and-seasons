@@ -104,7 +104,7 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
   <div class="card"><h1>Riders and Seasons</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 7</small></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 8</small></div>
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -123,7 +123,7 @@ button[disabled]{opacity:.55}
   <div id="fweb" class="part" hidden><p></p><a target="_blank" rel="noopener">joikerlol.github.io/riders-and-seasons</a></div>
   <p id="fstat" aria-live="polite"></p><button class="btn main" id="go" hidden>Start the match</button><p id="fdiag"></p><button class="btn" id="fclose">Close</button></div></section>
 <section id="menu" class="over sheet" hidden><div><h2 id="mhead">Paused</h2><p id="mnote" hidden>The match goes on while this menu is open.</p>
-  <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Farmers in fields grow all your food: double in spring, half in winter. They cannot fight, so guard them.</li><li>A trebuchet outranges a castle and breaks it fast, but only while it stands still, and any troops can wreck it.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If the year runs out, whoever holds more villages wins.</li><li>In two on two, when a king dies his men and villages pass to his ally.</li></ul>
+  <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Farmers in fields grow all your food: double in spring, half in winter. They cannot fight, so guard them.</li><li>From summer you can build a trebuchet. It outranges a castle and breaks it fast, but only while it stands still, and any troops can wreck it.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If the year runs out, whoever holds more villages wins.</li><li>In two on two, when a king dies his men and villages pass to his ally.</li></ul>
   <div class="two"><button class="btn" id="tmusic"></button><button class="btn" id="tsound"></button></div>
   <button class="btn main" id="back">Return to the field</button><button class="btn" id="quit">Give up this match</button></div></section>
 <section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button><button class="btn" id="leave" hidden>Back to the title</button></div></section>
@@ -135,12 +135,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=7"></script>
-<script src="src/ai.js?v=7"></script>
-<script src="src/art.js?v=7"></script>
-<script src="src/music.js?v=7"></script>
-<script src="src/net.js?v=7"></script>
-<script src="src/title.js?v=7"></script>
-<script src="src/main.js?v=7"></script>
+<script src="src/sim.js?v=8"></script>
+<script src="src/ai.js?v=8"></script>
+<script src="src/art.js?v=8"></script>
+<script src="src/music.js?v=8"></script>
+<script src="src/net.js?v=8"></script>
+<script src="src/title.js?v=8"></script>
+<script src="src/main.js?v=8"></script>
 </body>
 </html>

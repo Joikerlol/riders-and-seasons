@@ -14,7 +14,7 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 - Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way.
 - Spearmen beat knights, knights beat archers, archers beat spearmen.
 - Farmers working in fields grow all your food. The season multiplies the harvest: spring 2x, summer and autumn 1x, winter 0.5x. They cannot fight.
-- The trebuchet is the most expensive unit. It only strikes castles, from outside their archers' range, and must stand still to set up.
+- The trebuchet is the most expensive unit and can be built from summer on. It only strikes castles, from outside their archers' range, and must stand still to set up.
 - Win by killing the rival king or razing his keep. At the year's end, whoever holds more villages wins.
 - In two on two, a fallen lord's men and villages pass to his ally. A team loses when both its lords have fallen.
 
@@ -38,6 +38,7 @@ When you change any file in `src/`, raise the version everywhere it appears: `ve
 | `src/music.js` | The theme and sound effects, played live by the browser. |
 | `src/net.js` | The connection between two players. |
 | `src/title.js`, `src/main.js` | Title screen, drawing, touch controls and panels. |
+| `tools/balance.js` | Finds what is too strong: unit value, even-gold fights and one-trick strategies: `node tools/balance.js 10 duel all` |
 | `tools/simulate.js` | Plays whole matches without a screen: `node tools/simulate.js 30 1 duel` or `... teams` |
 
 See [DESIGN.md](DESIGN.md) for the design brief.

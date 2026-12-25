@@ -54,7 +54,7 @@
       if (have < sum(a.us) * 0.55 && a.p.k !== 'keep' && a.p.k !== 'ally') {     // hopeless: save the men
         tell(team, { kind: 'back' }, 'home', 10); team.forEach(u => free.delete(u)); continue;
       }
-      const t = a.us.slice().sort((x, y) => dist(x, a.p) - dist(y, a.p))[0];
+      const worry = u => dist(u, a.p) - (u.type === 'trebuchet' ? 1000 : 0), t = a.us.slice().sort((x, y) => worry(x) - worry(y))[0];   // wreck siege engines first
       tell(team, { kind: 'go', x: t.x, y: t.y }, 'def' + a.p.k + ((t.x / 60) | 0) + ((t.y / 60) | 0), 6);
       team.forEach(u => free.delete(u));
     }
@@ -87,9 +87,11 @@
       const pool = [...free], strong = sum(pool), late = q >= 2;
       if (pool.length >= 3 && (strong > rival * (late ? 0.95 : 1.1) || (pool.length >= Sim.capOf(S, side) - 1 && strong > rival * 0.8))) {
         const enemyHolds = S.villages.filter(v => v.owner >= 0 && Sim.foes(v.owner, side)).length;
-        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1));
+        // Two on two: join an ally who is already at the walls, and go for the same castle.
+        const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
+        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1) || joint || (four && late && strong > rival * 1.1));
         if (siege) for (const u of engines) pool.push(u);
-        ai.wave = { ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
+        ai.wave = { aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
           gather: Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         pool.forEach(u => free.delete(u));
       }
@@ -134,14 +136,14 @@
   function center(us) { return { x: us.reduce((n, u) => n + u.x, 0) / us.length, y: us.reduce((n, u) => n + u.y, 0) / us.length }; }
   function target(S, side, w) {
     const me = S.keeps[side];
-    if (w.kind === 'keep') { const k = S.keeps.filter(k => k.hp > 0 && Sim.foes(k.side, side)).sort((a, b) => dist(a, me) - dist(b, me))[0]; return k ? { keep: k } : null; }
+    if (w.kind === 'keep') { const set = w.aim && S.keeps.find(k => k.id === w.aim && k.hp > 0 && Sim.foes(k.side, side)); if (set) return { keep: set }; const k = S.keeps.filter(k => k.hp > 0 && Sim.foes(k.side, side)).sort((a, b) => a.hp - b.hp || dist(a, me) - dist(b, me))[0]; return k ? { keep: k } : null; }
     const v = S.villages.filter(v => v.owner < 0 || Sim.foes(v.owner, side)).sort((a, b) => dist(a, me) - dist(b, me))[0];
     return v ? { x: v.x, y: v.y, i: v.i } : null;
   }
   function recruit(S, side, me, mine, theirs, level, farmers) {
     const inc = Sim.income(S, side), q = Sim.seasonAt(S.t), arrived = farmers.filter(u => u.work >= 1).length;
     // Enough hands in the fields to feed the army, with some to store.
-    const want = Math.min(Sim.farmCap(S, side), Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0));
+    const want = Math.min(Sim.farmCap(S, side), Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0) + (me.hungry || inc.food < -0.4 && me.food < 120 ? 2 : 0));
     if (farmers.length < want && mine.length >= 2 && !theirs.some(u => dist(u, S.keeps[side]) < 200)) { if (me.gold >= 45) Sim.train(S, side, 'farmer'); if (farmers.length < want - 1 || inc.food < 0 && arrived === farmers.length) return; }
     if (mine.length >= Sim.capOf(S, side)) return;
     if (me.food < 45 && inc.food < 0 || q >= 2 && me.food < 80 && inc.food < -0.5) return;
