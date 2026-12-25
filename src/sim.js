@@ -22,7 +22,7 @@
               vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.65, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
     // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
     // from: the first season it can be built in (1 is summer), so nobody wins by a spring rush.
-    trebuchet: { name: 'Trebuchet', men: 1, hp: 90, dps: 14, speed: 15, range: 150, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
+    trebuchet: { name: 'Trebuchet', men: 1, hp: 75, dps: 10, speed: 15, range: 140, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
     farmer: { name: 'Farmers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
     king:   { name: 'King',     men: 1,  hp: 180, dps: 4.5,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
