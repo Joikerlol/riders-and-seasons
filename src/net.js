@@ -99,6 +99,7 @@
         return good.length && m.k !== 'p' && m.k !== 'quit' ? good[0].send(to, pack(m, friend)) : everywhere(m, friend);
       },
       get up() { return open && relays.some(r => r.ready) && now() - heardAt < 9000; },
+      paths: () => relays.map(r => r.ready),     // which relays answered, for check.html
       wake() { for (const r of relays) r.wake(); },
       close() { closed = true; clearInterval(clock); for (const r of relays) r.close(); }
     };

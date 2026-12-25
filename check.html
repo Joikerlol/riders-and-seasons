@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Connection check</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#2a1b2e;color:#f6ecd6;font:18px/1.45 system-ui,-apple-system,Verdana,sans-serif}main{max-width:520px;margin:0 auto;padding:24px 18px}h1{font-size:30px;margin:0 0 6px}li{padding:9px 0;border-bottom:1px solid #6d4c74;list-style:none}ul{padding:0;margin:16px 0}b{color:#f0bd55}#sum{font-size:21px;font-weight:700}a{color:#f0bd55}</style></head>
+<body><main><h1>Connection check</h1><p>This plays both sides of a friend match on this phone, through the real relays. It takes about 12 seconds.</p>
+<ul id="log"></ul><p id="sum">Checking.</p><p><a href="./">Back to the game</a></p></main>
+<script>
+var out = document.getElementById('log'), sum = document.getElementById('sum');
+function line(a, b) { var l = document.createElement('li'), s = document.createElement('b'); l.appendChild(document.createTextNode(a + ' ')); s.textContent = b; l.appendChild(s); out.appendChild(l); }
+window.onerror = function (m) { sum.textContent = 'This browser stopped with an error: ' + m; };
+</script>
+<script src="src/net.js?v=4"></script>
+<script>
+{
+  const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+  let host = null, guest = null, got = 0, sent = 0, trip = [], paired = false, fill = 'x'.repeat(38), units = Array.from({ length: 80 }, () => fill);
+  const none = () => {};
+  host = Net.host(1, {
+    ready: code => { line('Reached a relay after', secs()); guest = Net.join(code, 1, {
+      ready: none, waiting: none, fail: w => line('Joining failed:', w),
+      open: () => { if (paired) return; paired = true; line('Host and guest found each other after', secs());
+        const beat = setInterval(() => { if (sent >= 24) return clearInterval(beat); host.send({ k: 's', at: Date.now(), units, i: ++sent }); }, 260); },
+      data: m => { if (m.k === 's') { got++; guest.send({ k: 'p', at: m.at }); } } }); },
+    waiting: none, open: none, fail: none, data: m => { if (m.at) trip.push(Date.now() - m.at); }
+  });
+  setTimeout(() => {
+    const p = host.paths(); line('Relay 1 (broker.emqx.io):', p[0] ? 'working' : 'no answer'); line('Relay 2 (broker.hivemq.com):', p[1] ? 'working' : 'no answer');
+    trip.sort((a, b) => a - b);
+    if (paired) { line('Match updates that arrived:', got + ' of ' + sent); line('Typical round trip:', trip.length ? trip[trip.length >> 1] + ' ms' : 'none'); }
+    sum.textContent = paired && got > sent * 0.7 ? 'This phone can play friend matches.' : p[0] || p[1] ? 'A relay answers, but messages are not getting through.' : 'This network blocks both relays. Try mobile data or another Wi-Fi.';
+    host.close(); if (guest) guest.close();
+  }, 13000);
+}
+</script></body></html>

@@ -21,6 +21,8 @@ Tap **Play a friend**, then **Host a match**, and send the link or the five-lett
 
 The two browsers talk through free public MQTT test relays (`broker.emqx.io`, with `broker.hivemq.com` as a second path). Match data on them is public and there is no promise of uptime, which is fine for a demo but not for a release. The host's browser runs the match, so if the host closes the page, the match ends.
 
+If two phones can't find each other, open `check.html` on both. It tests the relays from that phone and says what works.
+
 When you change any file in `src/`, raise the `?v=` number in `index.html` so players don't get a mix of old and new files. If the messages between players change, raise `PROTO` in `src/main.js` too.
 
 ## Code
