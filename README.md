@@ -17,6 +17,7 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 - The side holding fewer villages earns extra gold until it catches up.
 - Squads heal only inside a village of their own team. A king resting at his castle is inside it: nobody can touch him there while it stands, his orders still carry, and it is the only place he heals.
 - Any squad can build a scout tower (80 gold, two at most) where it stands. Troops near it obey at once, riders to squads beyond it start there, and it warns of enemies. Rivals can burn it.
+- Troops hit 25% harder near their own castle, inside the coloured ring shown while a squad is picked.
 - Every soldier can damage a castle, slowly. Squads ordered to attack a building ignore the king and keep striking it.
 - A market (120 gold, one per castle) trades gold and food. Each deal worsens the price for a while, and rivals can burn it.
 - The trebuchet is the most expensive unit and can be built from summer on. It only strikes castles, from outside their archers' range, and must stand still to set up.

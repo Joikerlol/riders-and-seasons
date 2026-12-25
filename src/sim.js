@@ -14,7 +14,7 @@
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
   const TYPES = {
-    spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 60,  food: 15, power: 1,
+    spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 70,  food: 15, power: 1,
               vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1.1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
               vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.27, farmer: 1.3, trebuchet: 0.4, market: 0.4 } },
@@ -27,6 +27,7 @@
     king:   { name: 'King',     men: 1,  hp: 180, dps: 4.5,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
   };
+  const HOME = 260, HOME_HIT = 1.25;       // soldiers hit harder this close to their own standing castle
   const KEEP_HP = 1150, KEEP_RANGE = 108, KEEP_DPS = 5.5;
   // All food comes from farmers at work in a field. The season multiplies it.
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
@@ -273,6 +274,7 @@
   // The places a lord's orders reach at once: around him, and around his finished towers.
   const posts = (S, side) => [kingOf(S, side)].concat(S.towers.filter(t => t.side === side && t.built >= 1)).filter(Boolean);
   const inReach = (S, side, u) => posts(S, side).some(p => dist(p, u) <= COMMAND);
+  const atHome = (S, u) => u.type !== 'farmer' && S.keeps[u.side].hp > 0 && dist(S.keeps[u.side], u) < HOME;
   const menOf = u => Math.ceil(u.hp / TYPES[u.type].hp);
   const owned = (S, s) => S.villages.filter(v => v.owner === s).length;
   const teamOwns = (S, s) => S.villages.filter(v => v.owner >= 0 && !foes(v.owner, s)).length;
@@ -512,7 +514,7 @@
       if (gap <= reach) {
         if (treb && u.work < 1) { u.work = Math.min(1, u.work + dt / AIM); u.face = foe.x >= u.x ? 1 : -1; return; }
         u.fight = foe.id; u.face = foe.x >= u.x ? 1 : -1;
-        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type === 'tower' ? 'market' : foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * dt;
+        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type === 'tower' ? 'market' : foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * (atHome(S, u) ? HOME_HIT : 1) * dt;
         if (foe.type === 'keep') foe.hit = 1;
         return;
       }
@@ -638,7 +640,7 @@
   }
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, posts, KEEP_RANGE, MAPS, load,
+  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });

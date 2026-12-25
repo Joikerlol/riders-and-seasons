@@ -143,6 +143,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       ring(king.x, king.y, Sim.COMMAND, onSnow ? '#274a9c' : '#fff6cf', picked ? 1 : 0.7, picked ? 3 : 2, a0, 10);
     }
     for (const w of S.towers) if (w.built >= 1 && w.side === ME) ring(w.x, w.y + 14, Sim.COMMAND, onSnow ? '#274a9c' : '#fff6cf', picked ? 0.9 : 0.45, 2, a1, 14);
+    // Home ground, where troops hit harder: shown for every castle while soldiers are picked.
+    if ([...sel].some(i => { const u = Sim.entity(S, i); return u && u.type !== 'farmer' && u.type !== 'king'; })) for (const k of S.keeps) if (k.hp > 0) ring(k.x, k.y, Sim.HOME, TEAM[k.side].T, 0.8, 3, 0, 12);
     for (const v of S.villages) ring(v.x, v.y, 44, v.owner < 0 ? '#e9e2d6' : TEAM[v.owner].T, 0.75, 2, 0, 6);
     if ([...sel].some(i => { const u = Sim.entity(S, i); return u && u.type === 'farmer'; })) Sim.FIELDS.forEach((f, i) => {      // where these workers could go
       if (sees(f.x, f.y, 30) && Sim.mayFarm(S, ME, f) && !S.units.some(u => u.field === i)) { const b = calm ? 0 : Math.sin(clock * 4) * 2 | 0; for (const [x, y] of [[-17, -20], [13, -20], [-17, 17], [13, 17]]) box(g, f.x + x | 0, f.y + y | 0, 4, 4, BASE.G); g.drawImage(f.gold ? icon.coin : icon.food, f.x - 4 | 0, f.y - 5 + b | 0); }
@@ -191,6 +193,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const u of S.units) if (!u.inside && sees(u.x, u.y, 40)) {
       const y = u.y - (u.type === 'king' ? 27 : u.type === 'knight' ? 31 : u.type === 'trebuchet' ? 40 : 28);
       if (u.type !== 'king' && u.type !== 'farmer' || u.hp < u.max) meter(u.x - 11, y, 22, u.hp / u.max, u.side);
+      if (u.fight && Sim.atHome(S, u)) { const x = u.x - 21 | 0, t = y - 3 | 0; box(g, x, t, 9, 7, DARK); box(g, x + 1, t + 7, 7, 2, DARK); box(g, x + 3, t + 9, 3, 1, DARK); box(g, x + 1, t + 1, 7, 5, BASE.G); box(g, x + 2, t + 6, 5, 2, BASE.G); box(g, x + 4, t + 1, 1, 7, TEAM[u.side].T); }      // a shield: home ground
       if ((u.type === 'farmer' && u.field >= 0 || u.type === 'trebuchet') && u.work > 0 && u.work < 1) { box(g, u.x - 11 | 0, y - 5 | 0, 22, 4, DARK); box(g, u.x - 10 | 0, y - 4 | 0, 20 * u.work | 0, 2, BASE.G); }
       if (u.type === 'farmer' && u.work >= 1) g.drawImage(icon[job(u)], u.x - 4 | 0, y + 8 - (calm ? 0 : clock * 5 + u.id) % 6 | 0);
       if (u.heal && u.side === ME) { const b = calm ? 0 : (clock * 9 + u.id * 3) % 10 | 0; box(g, u.x + 13 | 0, y + 9 - b | 0, 7, 3, DARK); box(g, u.x + 15 | 0, y + 7 - b | 0, 3, 7, DARK); box(g, u.x + 14 | 0, y + 10 - b | 0, 5, 1, '#9be07a'); box(g, u.x + 16 | 0, y + 8 - b | 0, 1, 5, '#9be07a'); }
@@ -366,7 +369,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (us.length) {
       const soldiers = us.some(u => u !== king && u.type !== 'farmer'), only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && u.type !== 'farmer' && !Sim.inReach(S, ME, u)), from = u => Math.min(...Sim.posts(S, ME).map(p => Sim.dist(p, u)));
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Workers, ', only.type === 'farmer' && only.work >= 1 ? (digging(only) ? 'Mining gold, ' : 'Growing food, ') : 'Workers, ') : us.length + ' squads';
-      line = only === king ? (king.inside ? 'The king is safe inside. Tap where he should ride.' : 'The king: tap where he should ride. He heals only in the castle.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once`;
+      line = only === king ? (king.inside ? 'The king is safe inside. Tap where he should ride.' : 'The king: tap where he should ride. He heals only in the castle.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">${only === king ? 'Go inside' : 'Fall back'}<small>${only === king ? 'Safe in the castle' : 'To the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
     } else if (shop) {
       const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
@@ -514,7 +517,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 15, PROTO = 14, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 16, PROTO = 16, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
