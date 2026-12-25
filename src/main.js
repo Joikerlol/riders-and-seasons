@@ -27,9 +27,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const face = {}; for (const k of ['king', 'spear', 'archer', 'knight']) { const c = Art.sprites[0][k][0][0]; face[k] = `<img alt="" style="image-rendering:pixelated;margin-bottom:6px" width="${c.width * 2}" height="${c.height * 2}" src="${c.toDataURL()}">`; }
 
   // --------------------------------------------------------------- camera
-  let dpr = 1, vw = 0, vh = 0;                        // view size in map pixels
+  let dpr = 1, seenW = 0, seenH = 0, vw = 0, vh = 0;                        // view size in map pixels
   function size() {
-    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; seenW = w; seenH = h;
     dpr = Math.min(3, devicePixelRatio || 1);
     if (!cam.s) cam.s = Math.max(1, Math.round((w > 900 ? 2 : 1.6) * dpr));
     cam.s = clamp(cam.s, Math.max(1, Math.round(0.95 * dpr)), Math.round(3.4 * dpr));
@@ -38,7 +38,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (view.width !== bw || view.height !== bh) { view.width = bw; view.height = bh; }
     view.style.width = bw * cam.s / dpr + 'px'; view.style.height = bh * cam.s / dpr + 'px';
   }
-  new ResizeObserver(size).observe(stage);
+  if (self.ResizeObserver) new ResizeObserver(size).observe(stage);
+  addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 300));
   function frameCam(dt) {
     if (cam.to) { const k = 1 - Math.pow(0.002, dt); cam.x += (cam.to.x - cam.x) * k; cam.y += (cam.to.y - cam.y) * k; if (Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < 2) cam.to = null; }
     cam.x = vw >= WW ? WW / 2 : clamp(cam.x, vw / 2, WW - vw / 2); cam.y = vh >= WH ? WH / 2 : clamp(cam.y, vh / 2, WH - vh / 2);
@@ -202,32 +203,40 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
 
   // ---------------------------------------------------------------- input
   const ptr = new Map(); let drag = null, lastTap = { t: 0 };
-  stage.addEventListener('pointerdown', e => {
+  const down = e => {
     if (e.target !== view || mode !== 'play' && mode !== 'look') return;
     ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     cam.to = null;
     if (ptr.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false };
     else { const [a, b] = [...ptr.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), s: cam.s, moved: true }; }
-  });
-  stage.addEventListener('pointermove', e => {
+  };
+  const move = e => {
     const p = ptr.get(e.pointerId); if (!p || !drag) return; p.x = e.clientX; p.y = e.clientY;
     if (drag.pinch && ptr.size > 1) { const [a, b] = [...ptr.values()]; cam.s = Math.round(drag.s * Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch); size(); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 9) drag.moved = true;
     if (drag.moved && drag.cx != null) { cam.x = drag.cx - dx * dpr / cam.s; cam.y = drag.cy - dy * dpr / cam.s; frameCam(0); }
-  });
+  };
   const lift = (e, tap) => {
     if (!ptr.delete(e.pointerId)) return;
     if (tap && drag && !drag.moved && mode === 'play') tapped(toWorld(e.clientX, e.clientY));
     if (ptr.size === 1) { const a = [...ptr.values()][0]; drag = { x: a.x, y: a.y, cx: cam.x, cy: cam.y, moved: true }; } else if (!ptr.size) drag = null;
   };
-  stage.addEventListener('pointerup', e => lift(e, true)); stage.addEventListener('pointercancel', e => lift(e, false));
   stage.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'title') return; cam.s += e.deltaY < 0 ? 1 : -1; size(); }, { passive: false });
   stage.addEventListener('contextmenu', e => e.preventDefault());
   for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, e => e.preventDefault());
   const jump = e => { const r = mini.getBoundingClientRect(); cam.to = null; cam.x = (e.clientX - r.left) / r.width * WW; cam.y = (e.clientY - r.top) / r.height * WH; };
-  mini.addEventListener('pointerdown', e => { e.stopPropagation(); mini.setPointerCapture(e.pointerId); jump(e); });
-  mini.addEventListener('pointermove', e => { if (e.buttons) jump(e); });
+  if (self.PointerEvent) {
+    stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerup', e => lift(e, true)); stage.addEventListener('pointercancel', e => lift(e, false));
+    mini.addEventListener('pointerdown', e => { e.stopPropagation(); try { mini.setPointerCapture(e.pointerId); } catch (_) {} jump(e); });
+    mini.addEventListener('pointermove', e => { if (e.buttons) jump(e); });
+  } else {                                            // iOS 12 and older have touch events only
+    const each = f => e => { e.preventDefault(); for (const t of [...e.changedTouches]) f({ pointerId: t.identifier, clientX: t.clientX, clientY: t.clientY, target: view }); };
+    view.addEventListener('touchstart', each(down), { passive: false }); view.addEventListener('touchmove', each(move), { passive: false });
+    view.addEventListener('touchend', each(t => lift(t, true)), { passive: false }); view.addEventListener('touchcancel', each(t => lift(t, false)), { passive: false });
+    for (const k of ['touchstart', 'touchmove']) mini.addEventListener(k, each(jump), { passive: false });
+  }
   addEventListener('keydown', e => {
     if (mode !== 'play' && mode !== 'menu') return;
     if (e.key === ' ' || e.key === 'p') { e.preventDefault(); pause(mode === 'play'); }
@@ -300,7 +309,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     } else {
       const n = Sim.squadsOf(S, 0).length, cap = Sim.capOf(S, 0);
       line = n >= cap ? `${n} of ${cap} squads. Take villages to lead more.` : `Raise a squad at your keep (${n} of ${cap})`;
-      h = ['spear', 'archer', 'knight'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${p.gold < d.cost || p.food < d.food || n >= cap ? 'no' : ''}">${d.name}<small>${img('coin', 16)}${d.cost} ${img('food', 16)}${d.food}</small></button>`; }).join('');
+      h = ['spear', 'archer', 'knight'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${p.gold < d.cost || p.food < d.food || n >= cap ? 'no' : ''}">${d.name}<small>${img('coin', 16)}${d.cost}<span>${img('food', 16)}</span>${d.food}</small></button>`; }).join('');
     }
     put($('#line'), line); put($('#acts'), h);
   }
@@ -375,8 +384,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     S = state || Sim.newMatch({ level }); mode = 'play'; sel.clear(); men = new Map(); fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; alarmAt = S.t; dirty = true;
     Object.assign(tips, { on: store.get('tips') !== 'done' && !state, i: 0, at: clock, orders: 0, king: false });
     for (const k of ['#title', '#menu', '#end']) $(k).hidden = true; $('#news').innerHTML = '';
-    cam.s = 0; size(); const k = Sim.kingOf(S, 0); cam.x = k.x; cam.y = k.y - 30; cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
-    if (!state) banner('Spring', 'The river is in flood. Only the bridge crosses it'); hud();
+    cam.s = 0; size(); const k = Sim.kingOf(S, 0); cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
+    if (!state) banner('Spring', 'The river is in flood. Only the bridge crosses it'); hud(); size();
   }
   const pack = () => S && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 1 && !o.over ? o : null; } catch (e) { return null; } }
@@ -401,7 +410,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (mode === 'title') { Title($('#scene'), calm ? 3 : clock); return; }
     if (mode === 'play') { acc += dt; while (acc >= Sim.STEP) { acc -= Sim.STEP; AI.run(S, 1); Sim.step(S); if (S.over) { acc = 0; break; } } for (const id of sel) if (!Sim.entity(S, id)) sel.delete(id); }
     news(); if (mode !== 'menu') moveMen(dt); frameCam(dt); draw(mode === 'menu' ? 0 : dt);
-    if (now - hudAt > 160 || dirty) { hudAt = now; hud(); drawMini(); }
+    if (now - hudAt > 160 || dirty) { hudAt = now; hud(); if (stage.clientWidth !== seenW || stage.clientHeight !== seenH) size(); drawMini(); }
     if (now - saveAt > 5000 && mode === 'play') { saveAt = now; keep(); }
   }
   function boot(data) {

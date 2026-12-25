@@ -137,7 +137,7 @@
         const p = ac.resume(); p && p.then ? p.then(go, () => {}) : go();
       } catch (e) { ac = null; }
     },
-    sleep(yes) { if (ac) (yes ? ac.suspend() : ac.resume()).catch(() => {}); },
+    sleep(yes) { if (ac) { const p = yes ? ac.suspend() : ac.resume(); if (p && p.catch) p.catch(() => {}); } },
     play(name) {
       if (!ac || !on.sound || ac.state !== 'running') return;
       const t = ac.currentTime, gap = name === 'clash' || name === 'arrow' ? 0.09 : 0.15;

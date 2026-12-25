@@ -5,6 +5,8 @@
 <title>Riders and Seasons</title>
 <meta name="claude:search" content="A medieval pixel-art real-time strategy game for phones, one player against a computer rival. You lead a king, squads and villages through one year. Orders to distant squads travel by rider and can be cut off, the river freezes and thaws, and winter brings hunger. Similar in genre to Age of Empires II.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1b2e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -26,18 +28,18 @@ canvas{image-rendering:pixelated;display:block}
 <div id="game">
 <style>
 header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
-.res{display:flex;align-items:center;gap:14px}
-.res span{display:flex;align-items:center;gap:6px;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.res{display:flex;align-items:center}.res>span+span{margin-left:14px}
+.res span img{margin-right:6px}.res span small{margin-left:6px}.res span{display:flex;align-items:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .res small{font-size:14px;color:var(--soft);font-weight:500}.res small.bad{color:#ff9a86}
 .res button{margin-left:auto;width:44px;display:grid;place-items:center}
 #year{position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:26px;border-radius:3px;overflow:hidden;font-size:14px;color:#1f1524;font-weight:600}
 #year i{font-style:normal;display:grid;place-items:center}
 #year i:nth-child(1){background:#a9d076}#year i:nth-child(2){background:#f2cf5b}#year i:nth-child(3){background:#e78f45}#year i:nth-child(4){background:#d5e4f2}
 #hand{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 0 2px var(--ink)}
-#past{position:absolute;inset:0 auto 0 0;background:rgba(42,27,46,.55)}
+#past{position:absolute;top:0;bottom:0;left:0;background:rgba(42,27,46,.55)}
 #when{font-size:14px;color:var(--soft);text-align:center}
 #when b{color:var(--text);font-weight:600}#when.warn b{color:#ffb09f}
-@media(min-width:760px){header{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:20px}#when{order:3}.res button{margin-left:0}}
+@media(min-width:760px){header{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:20px}#when{order:3}.res button{margin-left:16px}}
 </style>
 <header>
   <div class="res"><span id="gold"></span><span id="food"></span><span id="horses"></span><button id="pause" aria-label="Pause and menu"></button></div>
@@ -53,13 +55,13 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #news{position:absolute;left:8px;top:8px;right:92px;display:grid;gap:5px;justify-items:start;pointer-events:none}
 #news button{pointer-events:auto;text-align:left;background:rgba(42,27,46,.92);border-radius:4px;padding:6px 10px;min-height:36px;font-size:15px;line-height:1.25}
 #news .bad{background:#8f2b31}#news .good{background:#28539c}
-#tip{position:absolute;left:8px;right:8px;bottom:8px;max-width:520px;margin:auto;background:var(--text);color:var(--ink);border-radius:4px;padding:4px 4px 4px 12px;display:flex;align-items:center;gap:6px;font-size:16px}
+#tip{position:absolute;left:8px;right:8px;bottom:8px;max-width:520px;margin:auto;background:var(--text);color:var(--ink);border-radius:4px;padding:4px 4px 4px 12px;display:flex;align-items:center;font-size:16px}
 #tip p{flex:1;padding:6px 0}#tip button{width:44px;font-size:20px}
 </style>
 <main id="stage"><canvas id="view"></canvas><canvas id="mini" width="108" height="180" aria-label="Map"></canvas><div id="news" aria-live="polite"></div><div id="banner"><b></b><span></span></div><div id="tip" hidden><p></p><button aria-label="Hide tips">×</button></div></main>
 <style>
 #dock{background:var(--ink);padding:7px 8px 9px;display:grid;gap:7px}
-#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#chips button+button{margin-left:6px}#chips{display:flex;-webkit-overflow-scrolling:touch;overflow-x:auto;scrollbar-width:none}
 #chips::-webkit-scrollbar{display:none}
 #chips button{flex:none;width:50px;height:54px;background:var(--panel);border-radius:4px;position:relative;display:grid;place-items:center;font-size:15px;font-weight:600}
 #chips button.on{background:var(--blue);box-shadow:0 0 0 2px var(--gold) inset}
@@ -67,8 +69,8 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #chips .mark{position:absolute;right:3px;top:3px}
 #acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #acts button{background:var(--raise);border-radius:4px;min-height:56px;padding:5px 6px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.1);line-height:1.15;font-size:16px}
-#acts button small{display:flex;justify-content:center;align-items:center;gap:4px;font-size:14px;color:var(--soft);margin-top:3px}
-#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
+#acts button small{display:flex;justify-content:center;align-items:center;font-size:14px;color:var(--soft);margin-top:3px}
+#acts small img{margin-right:4px}#acts small img+img,#acts small span{margin-left:8px}#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
 #line{font-size:15px;color:var(--text);min-height:20px;text-align:center}
 @media(min-width:760px){#dock{grid-template-columns:minmax(0,1fr) 420px;align-items:center}#line{order:3;grid-column:1/-1}}
 @media(max-height:460px) and (min-width:560px){#dock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 8px}#line{display:none}#year{color:transparent}#acts button{min-height:46px}#chips button{height:46px}header{padding:2px 10px}#mini{width:54px;height:90px}}
@@ -76,11 +78,11 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 <footer id="dock"><div id="chips"></div><div id="line"></div><div id="acts"></div></footer>
 </div>
 <style>
-.over{position:fixed;inset:0;display:grid;z-index:5}
+.over{position:fixed;top:0;right:0;bottom:0;left:0;display:grid;z-index:5}
 #title{background:#6fb0d8}
-#title canvas{position:absolute;inset:0}
+#title canvas{position:absolute;top:0;right:0;bottom:0;left:0}
 #title .card{position:relative;align-self:start;justify-self:center;text-align:center;padding:max(5vh,20px) 20px 0;max-width:560px;width:100%;color:var(--ink)}
-h1{font:400 clamp(58px,17.5vw,104px)/.82 "Jacquard 24","Pixelify Sans",serif;margin-bottom:14px}
+h1{font:400 64px/.82 "Jacquard 24","Pixelify Sans",serif;font:400 clamp(58px,17.5vw,104px)/.82 "Jacquard 24","Pixelify Sans",serif;margin-bottom:14px}
 #title p{font-size:17px;font-weight:500;max-width:34ch;margin:0 auto}
 #title .go{position:absolute;left:0;right:0;bottom:0;padding:16px 16px 20px;background:var(--ink);display:grid;gap:10px;justify-items:center}
 #title .go>*{width:100%;max-width:440px}
@@ -106,6 +108,14 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
   <div class="two"><button class="btn" id="tmusic"></button><button class="btn" id="tsound"></button></div>
   <button class="btn main" id="back">Return to the field</button><button class="btn" id="quit">Give up this match</button></div></section>
 <section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button></div></section>
+<div id="oops" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:9;background:#8f2b31;color:#fff;padding:14px 16px;font-size:15px"></div>
+<script>
+// Older browsers: say plainly what went wrong instead of showing a blank page.
+window.onerror = function (msg, file, line) {
+  var o = document.getElementById('oops'); if (!o) return;
+  o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
+};
+</script>
 <script src="src/sim.js"></script>
 <script src="src/ai.js"></script>
 <script src="src/art.js"></script>
