@@ -13,7 +13,9 @@
 <style>
 :root{color-scheme:dark;--ink:#2a1b2e;--panel:#3b2643;--raise:#523759;--line:#6d4c74;--text:#f6ecd6;--soft:#cdb9c9;--gold:#f0bd55;--blue:#3f74d8;--red:#e0584a}
 *{box-sizing:border-box;min-width:0;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:500 16px/1.35 "Pixelify Sans",ui-rounded,"Trebuchet MS",sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+@font-face{font-family:"Reign Digits";font-weight:400;src:url(data:font/woff;base64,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) format("woff");unicode-range:U+2B,U+30-39,U+D7,U+2212}
+@font-face{font-family:"Reign Digits";font-weight:700;src:url(data:font/woff;base64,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) format("woff");unicode-range:U+2B,U+30-39,U+D7,U+2212}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);font:500 16px/1.35 "Reign Digits","Pixelify Sans",ui-rounded,"Trebuchet MS",sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 canvas{image-rendering:pixelated;display:block}
@@ -31,7 +33,7 @@ canvas{image-rendering:pixelated;display:block}
 header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 .res{display:flex;align-items:center}.res>span+span{margin-left:11px}
 .res span img{margin-right:6px}.res span small{margin-left:6px}.res span{display:flex;align-items:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
-.res small{font-size:14px;color:var(--soft);font-weight:500}.res small.bad{color:#ff9a86}
+.res small{font-size:15px;color:#dccbd6;font-weight:500}.res small.bad{color:#ff9a86}
 .res button{margin-left:auto;width:44px;display:grid;place-items:center}
 #year{position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:26px;border-radius:3px;overflow:hidden;font-size:14px;color:#1f1524;font-weight:600}
 #year i{font-style:normal;display:grid;place-items:center}
@@ -53,7 +55,7 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #mini{position:absolute;right:8px;top:8px;width:var(--mw,72px);height:var(--mh,120px);border:2px solid var(--ink);border-radius:3px;touch-action:none}
 #shop{position:absolute;right:8px;top:calc(var(--mh,120px) + 16px);width:64px;padding:5px 0 4px;background:rgba(42,27,46,.92);border-radius:4px;display:grid;justify-items:center;gap:2px;font-size:13px;line-height:1.1}#shop.on{box-shadow:0 0 0 2px var(--gold)}#shop span{display:flex;align-items:center}#shop span img{margin-right:3px}
 #banner{position:absolute;left:0;right:0;top:26%;text-align:center;pointer-events:none;background:rgba(42,27,46,.86);padding:12px 20px 14px;opacity:0;transition:opacity .5s}
-#banner.on{opacity:1}#banner b{display:block;font:400 54px/1 "Jacquard 24","Pixelify Sans",serif}
+#banner.on{opacity:1}#banner b{display:block;font:400 54px/1 "Reign Digits","Jacquard 24","Pixelify Sans",serif}
 #news{position:absolute;left:8px;top:8px;right:calc(var(--mw,72px) + 20px);display:grid;gap:5px;justify-items:start;pointer-events:none}
 #news button{pointer-events:auto;text-align:left;background:rgba(42,27,46,.92);border-radius:4px;padding:6px 10px;min-height:36px;font-size:15px;line-height:1.25}
 #news .bad{background:#8f2b31}#news .good{background:#2c6a4a}
@@ -73,7 +75,7 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #acts button{background:var(--raise);border-radius:4px;min-height:56px;padding:5px 6px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.1);line-height:1.15;font-size:16px}
 #acts button small{display:flex;justify-content:center;align-items:center;font-size:14px;color:var(--soft);margin-top:3px}
-#acts small img{margin-right:4px}#acts small img+img,#acts small span{margin-left:8px}#acts.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#acts.five button{font-size:13px;padding:6px 1px 8px}#acts.five small{font-size:13px;margin-top:2px;line-height:1.1}
+#acts small img{margin-right:4px}#acts small img+img,#acts small span{margin-left:8px}#acts.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#acts.five button{font-size:13px;padding:6px 1px 8px}#acts.five small{font-size:14px;color:var(--text);margin-top:2px;line-height:1.1}
 #acts.four{grid-template-columns:repeat(4,minmax(0,1fr))}#acts.four button{font-size:15px;padding:5px 2px}#acts.four small{font-size:13px}#acts .wide{grid-column:span 2}#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
 #line{font-size:15px;color:var(--text);min-height:20px;text-align:center}
 @media(min-width:760px){#dock{grid-template-columns:minmax(0,1fr) 420px;align-items:center}#line{order:3;grid-column:1/-1}}
@@ -86,7 +88,7 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #title{background:#6fb0d8}
 #title canvas{position:absolute;top:0;right:0;bottom:0;left:0}
 #title .card{position:relative;align-self:start;justify-self:center;text-align:center;padding:max(5vh,20px) 20px 0;max-width:560px;width:100%;color:var(--ink)}
-h1{font:400 64px/.82 "Jacquard 24","Pixelify Sans",serif;font:400 clamp(58px,17.5vw,104px)/.82 "Jacquard 24","Pixelify Sans",serif;margin-bottom:14px}
+h1{font:400 64px/.82 "Reign Digits","Jacquard 24","Pixelify Sans",serif;font:400 clamp(58px,17.5vw,104px)/.82 "Reign Digits","Jacquard 24","Pixelify Sans",serif;margin-bottom:14px}
 #title p{font-size:17px;font-weight:500;max-width:34ch;margin:0 auto}
 #title .go{position:absolute;left:0;right:0;bottom:0;padding:16px 16px 20px;background:var(--ink);display:grid;gap:10px;justify-items:center}
 #title .go>*{width:100%;max-width:440px}
@@ -97,7 +99,7 @@ h1{font:400 64px/.82 "Jacquard 24","Pixelify Sans",serif;font:400 clamp(58px,17.
 #title small{font-size:14px;color:var(--soft);text-align:center}
 .sheet{background:rgba(28,17,32,.72);padding:16px;overflow:auto}
 .sheet>div{margin:auto;background:var(--panel);border-radius:6px;padding:20px;width:100%;max-width:420px;display:grid;gap:12px;box-shadow:0 0 0 3px var(--line)}
-h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
+h2{font:400 46px/1 "Reign Digits","Jacquard 24","Pixelify Sans",serif}
 .sheet dl{display:grid;grid-template-columns:1fr auto auto;gap:5px 18px;font-variant-numeric:tabular-nums}
 .sheet dt{color:var(--soft)}.sheet dd{text-align:right;min-width:42px}
 .sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -106,7 +108,7 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
   <div class="card"><h1>A Year <br>to Reign</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 14</small></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 15</small></div>
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -137,12 +139,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=14"></script>
-<script src="src/ai.js?v=14"></script>
-<script src="src/art.js?v=14"></script>
-<script src="src/music.js?v=14"></script>
-<script src="src/net.js?v=14"></script>
-<script src="src/title.js?v=14"></script>
-<script src="src/main.js?v=14"></script>
+<script src="src/sim.js?v=15"></script>
+<script src="src/ai.js?v=15"></script>
+<script src="src/art.js?v=15"></script>
+<script src="src/music.js?v=15"></script>
+<script src="src/net.js?v=15"></script>
+<script src="src/title.js?v=15"></script>
+<script src="src/main.js?v=15"></script>
 </body>
 </html>

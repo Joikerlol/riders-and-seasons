@@ -47,3 +47,5 @@ When you change any file in `src/`, raise the version everywhere it appears: `ve
 | `tools/simulate.js` | Plays whole matches without a screen: `node tools/simulate.js 30 1 duel` or `... teams` |
 
 See [DESIGN.md](DESIGN.md) for the design brief.
+
+Numerals: cut from Fira Sans, SIL Open Font License 1.1 (see `tools/digits.py`).
