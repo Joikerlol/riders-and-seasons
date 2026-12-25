@@ -21,12 +21,18 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 
 ## Seasons
 
-| Season | Effect on play |
-| --- | --- |
-| Spring | Rivers are open and block movement. Fields are planted. |
-| Summer | Roads are at their best. The main season for campaigns. |
-| Autumn | The harvest comes in and decides who can eat in winter. |
-| Winter | Rivers freeze into new attack routes. Armies far from food starve. |
+| Season | Harvest | Effect on play |
+| --- | --- | --- |
+| Spring | 2x | Rivers are open and block movement, so only the bridges cross. The time to fill your stores. |
+| Summer | 1x | The fords open and roads are at their best. The main season for campaigns. |
+| Autumn | 1x | The last normal harvest before winter. |
+| Winter | 0.5x | Rivers freeze into new attack routes. Armies far from home freeze. |
+
+## Food and siege
+
+- All food comes from farmers, a unit you command like any other. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
+- Each side can lead 2 teams of farmers, plus 1 for every village it holds.
+- The trebuchet is the most expensive unit. It is slow, must stand still to set up, outranges a castle and only strikes castles.
 
 ## Mobile controls
 
@@ -42,7 +48,7 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 
 ## Playable demo
 
-One map, one player against a computer rival, one 16 minute year. It includes a light economy (gold, food and six villages), three kinds of squad, riders, all four seasons and three difficulty levels.
+Two maps, one on one and two on two, against the computer or friends online, over one 16 minute year. It includes a light economy (gold, food, villages and farms), five kinds of unit, riders, all four seasons and three difficulty levels.
 
 It answers one question: **is commanding by messenger fun?** If not, we change the delay, the king's ring or the idea itself before building more.
 
@@ -51,8 +57,8 @@ Choices made for the demo, all open to change:
 - It runs in the browser.
 - A year is 16 minutes, four per season. The river freezes 20 seconds into winter and thaws 45 seconds before the end.
 - It works in portrait and landscape.
-- If a king dies, his side loses.
-- Two friends can play each other online with a short code.
+- If a king dies, his side loses. In two on two, his men and villages pass to his ally instead.
+- Up to four friends can play online with a short code.
 
 ## Still to decide
 

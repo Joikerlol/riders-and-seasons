@@ -1,11 +1,12 @@
 // All pixel art, drawn in code: sprites from little text grids, land from noise.
 (function (root) {
   'use strict';
-  const Sim = root.Sim, { T, W, H } = Sim;
+  const Sim = root.Sim, { T } = Sim;
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   const BASE = { k: '#2a1b2e', s: '#e8b48a', m: '#b9c0cf', M: '#e6eaf2', w: '#f2efe6', b: '#7a4c2c', B: '#9c6a3c', g: '#e9b44c', G: '#fbe08a', h: '#8a5636', H: '#6a3f2a', y: '#d9c39a' };
-  const TEAM = [{ T: '#3f74d8', t: '#274a9c', L: '#84aaf2' }, { T: '#d8473a', t: '#932a30', L: '#f29078' }];
+  const TEAM = [{ T: '#3f74d8', t: '#274a9c', L: '#84aaf2' }, { T: '#d8473a', t: '#932a30', L: '#f29078' },
+    { T: '#2fb3b8', t: '#1a7480', L: '#92e8e2' }, { T: '#ee9a2e', t: '#a85a1c', L: '#ffd083' }];   // blue, red, teal, orange
 
   function paint(c, rows, pal, ox, oy) {
     const g = c.getContext('2d');
@@ -18,6 +19,7 @@
 
   const LEGS = [['..kbkbk....', '..kbkbk....', '..kk.kk....'], ['..kbbk.....', '.kbkkbk....', '.kk..kk....']];
   const BODY = {
+    farmer: ['..gGGg.....', '.gGGGGg.mm.', 'gggggggg.b.', '..kssk...b.', '..kssk..kb.', '.kTwTTk.sb.', 'kTTwTTtskb.', 'kTTwwTtkkb.', '.kTTTtk..b.', '.kTttk...b.', '.kttttk..b.'],
     spear: ['..kkk....w.', '.kmmMk...m.', '.kmmmk...b.', '.kkssk...b.', '..kssk...b.', '.kTTTTk..b.', 'kTLTTTtkkb.', 'kTTTTTtssb.', 'kTgTTttkkb.', '.kTTttk..b.', '.kttttk..b.'],
     archer: ['...kk......', '..kTTk..k..', '.kTTTTk.bk.', '.kTkssk..bk', '..kkssk..wb', '.kkTTTkkkwb', 'kgkLTTtsswb', 'kgkTTTtkkwb', 'kgkTTttk.bk', '.kkTttk.bk.', '..kttk..k..']
   };
@@ -30,9 +32,20 @@
   };
   const COATS = { knight: { h: '#6b5a58', H: '#4a3d42' }, king: { h: '#ece5d8', H: '#bfb4ac' }, rider: { h: '#a9683a', H: '#7c4629' } };
 
-  const sprites = [0, 1].map(side => {
+  function engine(g, pal, fired) {             // a trebuchet, arm down or arm thrown up
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, bar = (x0, y0, x1, y1, w, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); g.fillStyle = c; for (let i = 0; i <= n; i++) g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), w, w); };
+    px(3, 28, 28, 4, BASE.k); px(4, 29, 26, 2, BASE.B);
+    for (const x of [5, 24]) { px(x, 28, 6, 6, BASE.k); px(x + 1, 29, 4, 4, '#8d8790'); px(x + 2, 30, 2, 2, BASE.k); }
+    bar(8, 28, 16, 12, 4, BASE.k); bar(25, 28, 17, 12, 4, BASE.k); bar(9, 28, 17, 13, 2, BASE.B); bar(26, 28, 18, 13, 2, BASE.b); px(12, 21, 12, 3, BASE.k); px(13, 22, 10, 1, BASE.B);
+    const a = fired ? [27, 14, 9, 1] : [24, 7, 2, 24];           // short end with the weight, long end with the sling
+    bar(a[0], a[1], a[2], a[3], 4, BASE.k); bar(a[0] + 1, a[1] + 1, a[2] + 1, a[3] + 1, 2, '#b98a55');
+    const wy = fired ? 15 : 8; px(a[0] - 3, wy, 9, 8, BASE.k); px(a[0] - 2, wy + 1, 7, 6, pal.T); px(a[0] - 2, wy + 1, 7, 2, pal.L); px(a[0] - 2, wy + 6, 7, 1, pal.t);
+    if (!fired) { px(0, 24, 5, 5, BASE.k); px(1, 25, 3, 3, '#a9a3a6'); }
+  }
+  const sprites = [0, 1, 2, 3].map(side => {
     const out = {}, pal = Object.assign({}, BASE, TEAM[side]);
     for (const k in BODY) out[k] = LEGS.map(l => { const c = canvas(11, 14); paint(c, BODY[k], pal, 0, 0); paint(c, l, pal, 0, 11); return both(c); });
+    out.trebuchet = [0, 1].map(f => { const c = canvas(34, 34); engine(c.getContext('2d'), pal, f); return both(c); });
     for (const k in TOP) out[k] = HLEGS.map((l, i) => {
       const c = canvas(22, 20), p = Object.assign({}, pal, COATS[k]);
       paint(c, HORSE, p, 1, 8 - 0); paint(c, l, p, 1, 16);
@@ -65,6 +78,13 @@
     for (const [x, y] of [[9, 38], [59, 38], [33, 20], [9, 52], [59, 52]]) { box(g, x, y, 3, 6, '#2a1b2e'); box(g, x + 1, y + 1, 1, 4, '#fbe08a'); }
     for (const x of [21, 45]) { box(g, x, 44, 7, 15, '#2a1b2e'); box(g, x + 1, 45, 5, 12, t.T); box(g, x + 1, 45, 1, 12, t.L); box(g, x + 2, 48, 3, 3, BASE.g); box(g, x + 1, 57, 2, 2, t.T); box(g, x + 4, 57, 2, 2, t.t); }
     if (snow) for (const [x, y, w] of [[23, 9, 26], [3, 25, 16], [53, 25, 16], [20, 37, 32]]) { box(g, x, y, w, 2, '#fff'); box(g, x + 2, y + 2, w - 6, 1, '#d9e5f2'); }
+    return c;
+  }
+  function ruinArt() {
+    const c = canvas(72, 76), g = c.getContext('2d');
+    box(g, 3, 70, 66, 5, 'rgba(30,20,40,.28)'); stone(g, 5, 52, 14, 20); stone(g, 24, 58, 20, 14); stone(g, 52, 46, 15, 26);
+    for (const [x, y, w] of [[5, 50, 5], [13, 47, 4], [26, 55, 6], [38, 53, 4], [53, 42, 5], [61, 38, 5]]) stone(g, x, y, w + 3, 9);
+    for (const [x, y] of [[20, 68], [46, 67], [34, 71], [12, 72], [58, 72], [27, 72]]) { box(g, x, y, 6, 4, '#2a1b2e'); box(g, x + 1, y, 4, 3, '#a9a3a6'); }
     return c;
   }
   function cottageArt(kind, snow) {
@@ -122,13 +142,23 @@
   const rgb = h => [1, 3, 5].map(i => parseInt(h.length === 4 ? h[(i + 1) / 2] + h[(i + 1) / 2] : h.substr(i, 2), 16));
 
   const landCache = {};
-  function land(q, river) {
-    const key = q + river; if (landCache[key]) return landCache[key];
+  let job = null;
+  // Painting a season takes a while on a phone, so the next one is prepared a
+  // few rows per frame, ahead of time.
+  function prepare(q, river, ms) {
+    const key = Sim.map + q + river; if (landCache[key]) return true;
+    if (!job || job.key !== key) job = { key, run: paintLand(q, river, key) };
+    const end = performance.now() + ms; do { if (job.run.next().done) { job = null; return true; } } while (performance.now() < end);
+    return false;
+  }
+  function land(q, river) { while (!prepare(q, river, 1e6)); return landCache[Sim.map + q + river]; }
+  function* paintLand(q, river, key) {
+    const W = Sim.W, H = Sim.H; for (const k in landCache) if (!k.startsWith(Sim.map)) delete landCache[k];
     const c = canvas(W * T, H * T), g = c.getContext('2d'), img = g.createImageData(c.width, c.height), px = img.data;
     const L = LAND[q], P = { grass: L.grass.map(rgb), road: L.road.map(rgb), shore: rgb(L.shore), dots: L.dots.map(rgb), water: WATER[river].map(rgb) };
     const widths = { flood: 1.95, low: 1.5, ice: 1.7 }, { hash, noise } = Sim;
     const rd = []; for (let y = 0; y <= H * 2; y++) for (let x = 0; x <= W * 2; x++) rd.push(Sim.roadDist(x / 2 - 0.5, y / 2 - 0.5));
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    for (let y = 0; y < c.height; y++) { if (y % 8 === 0) yield; for (let x = 0; x < c.width; x++) {
       const fx = x / T, fy = y / T, h = hash(x, y), n = noise(fx * 0.55, fy * 0.55) * 0.7 + noise(x / 5, y / 5) * 0.3;
       const even = (x + y) & 1, i = (y * c.width + x) * 4;
       const level = v => v < 0.4 ? 0 : v < 0.46 ? even : v < 0.62 ? 1 : v < 0.67 ? 1 + even : 2;
@@ -136,7 +166,7 @@
       const river2 = Math.abs(fy - 0.5 - Sim.riverY(fx - 0.5)) + wob * 0.6, wide = widths[river];
       const hx = Math.min(W * 2 - 1, fx * 2 | 0), hy = Math.min(H * 2 - 1, fy * 2 | 0), ax = fx * 2 - hx, ay = fy * 2 - hy, k = hy * (W * 2 + 1) + hx, s = W * 2 + 1;
       const road = (rd[k] * (1 - ax) + rd[k + 1] * ax) * (1 - ay) + (rd[k + s] * (1 - ax) + rd[k + s + 1] * ax) * ay + wob * 0.5;
-      const ford = (fx > 4.9 && fx < 7.1) || (fx > 28.9 && fx < 31.1);
+      const ford = Sim.FORDS.some(f => fx > f - 0.1 && fx < f + 2.1);
       let col;
       if (river2 < wide) {
         col = P.water[level(noise(fx * 0.9 + 5, fy * 2.2) * 0.8 + 0.1)];
@@ -148,31 +178,35 @@
       else if (road < 0.74 && even) col = P.road[2];
       else { col = P.grass[level(n)]; if (h > 0.985) col = P.grass[2].map(v => Math.min(255, v + 12)); else if (h < 0.0032 && (q !== 2 || h < 0.0026)) col = P.dots[(h * 1e6 | 0) % 3]; else if (h < 0.02) col = P.grass[0].map(v => v - 12); }
       px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = 255;
-    }
+    } }
     g.putImageData(img, 0, 0);
     // the stone and timber bridge
-    const by = Sim.riverY(17.5) * T + 8;
-    box(g, 17 * T - 3, by - 34, 38, 70, 'rgba(20,15,40,.35)'); box(g, 17 * T - 2, by - 35, 36, 68, '#2a1b2e');
-    for (let y = 0; y < 66; y += 4) { box(g, 17 * T, by - 34 + y, 32, 3, y % 8 ? '#a8794a' : '#96683f'); if (q === 3) box(g, 17 * T + 3 + (y * 7) % 9, by - 34 + y, 15, 2, '#eef3f9'); }
-    for (const x of [17 * T - 2, 19 * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
-    // ploughed fields beside each village
-    for (const v of Sim.VILLAGES) for (const s of [-1, 1]) {
-      const x = (v.tx + 0.5) * T + (s < 0 ? -58 : 30), y = v.ty * T - 14, F = FIELD[q];
-      if (Sim.roadDist(v.tx + s * 2.8, v.ty) < 0.7 && s < 0 === false) continue;
-      box(g, x - 1, y - 1, 30, 36, 'rgba(40,25,30,.35)');
-      for (let r = 0; r < 34; r++) for (let i = 0; i < 28; i++) { const z = hash(i + v.tx * 9, r + v.ty * 7); box(g, x + i, y + r, 1, 1, r % 4 === 3 ? F[1] : z > 0.8 ? F[2] : F[0]); }
+    for (const bx of Sim.BRIDGES) { const by = Sim.riverY(bx + 0.5) * T + 8;
+    box(g, bx * T - 3, by - 34, 38, 70, 'rgba(20,15,40,.35)'); box(g, bx * T - 2, by - 35, 36, 68, '#2a1b2e');
+    for (let y = 0; y < 66; y += 4) { box(g, bx * T, by - 34 + y, 32, 3, y % 8 ? '#a8794a' : '#96683f'); if (q === 3) box(g, bx * T + 3 + (y * 7) % 9, by - 34 + y, 15, 2, '#eef3f9'); }
+    for (const x of [bx * T - 2, (bx + 2) * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
     }
-    return landCache[key] = c;
+    // the fixed fields that farmers work
+    for (const f of Sim.FIELDS) {
+      const x = f.x - 14 | 0, y = f.y - 17 | 0, F = FIELD[q];
+      box(g, x - 1, y - 1, 30, 36, 'rgba(40,25,30,.35)');
+      for (let r = 0; r < 34; r++) for (let i = 0; i < 28; i++) { const z = hash(i + x, r + y); box(g, x + i, y + r, 1, 1, r % 4 === 3 ? F[1] : z > 0.8 ? F[2] : F[0]); }
+    }
+    landCache[key] = c;
   }
 
   // -------------------------------------------------------------- props
-  const props = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Sim.grid[y * W + x] === Sim.TREE) {
-    const h = Sim.hash(x * 3 + 1, y * 5 + 2);
-    props.push({ x: x * T + 8 + (Sim.hash(x, y + 99) - 0.5) * 7 | 0, y: y * T + 14 + (h * 5 | 0), v: h < 0.24 ? 0 : h < 0.32 ? 1 : h < 0.62 ? 2 : 3 });
+  const propCache = {};
+  function props() {
+    if (propCache[Sim.map]) return propCache[Sim.map];
+    const l = propCache[Sim.map] = [], W = Sim.W;
+    for (let y = 0; y < Sim.H; y++) for (let x = 0; x < W; x++) if (Sim.grid[y * W + x] === Sim.TREE) {
+      const h = Sim.hash(x * 3 + 1, y * 5 + 2);
+      l.push({ x: x * T + 8 + (Sim.hash(x, y + 99) - 0.5) * 7 | 0, y: y * T + 14 + (h * 5 | 0), v: h < 0.24 ? 0 : h < 0.32 ? 1 : h < 0.62 ? 2 : 3 });
+    }
+    return l.sort((a, b) => a.y - b.y);
   }
-  props.sort((a, b) => a.y - b.y);
 
-  root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, LAND, WATER, box,
-    keeps: [0, 1].map(s => [keepArt(s, false), keepArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+  root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, prepare, LAND, WATER, box,
+    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
 })(self);

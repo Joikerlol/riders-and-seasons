@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
 
-  const T = 16, W = 36, H = 60;            // tile size and map size in tiles
+  const T = 16;                            // tile size
   const STEP = 0.05;                       // seconds of game time per step
   const SEASON = 240, YEAR = SEASON * 4;   // one match is one 16 minute year
   const FREEZE = SEASON * 3 + 20;          // the river turns to ice
@@ -15,39 +15,44 @@
 
   const TYPES = {
     spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 60,  food: 15, power: 1,
-              vs: { knight: 2.2, archer: 1, spear: 1, king: 1, keep: 1 } },
+              vs: { knight: 2.2, archer: 1, spear: 1, king: 1, keep: 1, farmer: 1.5, trebuchet: 1.3 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
-              vs: { spear: 1.5, archer: 1, knight: 0.6, king: 0.8, keep: 0.3 } },
+              vs: { spear: 1.5, archer: 1, knight: 0.6, king: 0.8, keep: 0.3, farmer: 1.3, trebuchet: 0.4 } },
     knight: { name: 'Knights',  men: 6,  hp: 21, dps: 1.15, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
-              vs: { archer: 1.8, spear: 0.7, knight: 1, king: 1, keep: 0.6 } },
-    king:   { name: 'King',     men: 1,  hp: 260, dps: 7,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
-              vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6 } }
+              vs: { archer: 1.8, spear: 0.7, knight: 1, king: 1, keep: 0.6, farmer: 1.8, trebuchet: 1.6 } },
+    // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
+    trebuchet: { name: 'Trebuchet', men: 1, hp: 90, dps: 20, speed: 15, range: 150, aggro: 0, cost: 220, food: 40, power: 0.5, vs: { keep: 1 } },
+    farmer: { name: 'Farmers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
+    king:   { name: 'King',     men: 1,  hp: 320, dps: 7,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
+              vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3 } }
   };
-  const KEEP_HP = 1800, KEEP_RANGE = 120, KEEP_DPS = 13;
-  const SHELTER = 95, SHELTERED = 0.45;        // a king this close to his keep takes 45% damage
-  const FOOD_YIELD = [0.16, 0.22, 0.56, 0];     // per village per second, by season
-  const KEEP_FOOD = [0.32, 0.32, 0.45, 0.1];
+  const KEEP_HP = 1400, KEEP_RANGE = 108, KEEP_DPS = 9;
+  const SHELTER = 95, SHELTERED = 0.6;        // a king this close to his keep takes 60% damage
+  // All food comes from farmers at work in a field. The season multiplies it.
+  const HARVEST = 0.19, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
   const EAT = 0.2;                             // per squad per second
   const GOLD_KEEP = 0.72, GOLD_VILLAGE = 0.3;
 
-  // ---------------------------------------------------------------- the map
+  // --------------------------------------------------------------- the maps
   // The lower half is written out; the upper half is the same thing turned
-  // 180 degrees, so neither side has the better ground.
-  const VILLAGES = [
-    { name: 'Ashby',   tx: 8,  ty: 45 }, { name: 'Oakham',  tx: 27, ty: 42 }, { name: 'Millbrook', tx: 12, ty: 35 },
-    { name: 'Thorne',  tx: 27, ty: 14 }, { name: 'Westerly', tx: 8, ty: 17 }, { name: 'Fenwick',   tx: 23, ty: 24 }
-  ];
-  const KEEPS = [{ tx: 17.5, ty: 52 }, { tx: 17.5, ty: 7 }];
-  const half = [
-    [[17.5, 53], [17.5, 47], [17.5, 40], [17.5, 29.5]],
-    [[17.5, 48], [13, 47], [8, 46]],
-    [[17.5, 45], [22, 44], [27, 43]],
-    [[17.5, 38], [15, 37], [12, 36]],
-    [[8, 46], [5.5, 41], [5.5, 29.5]],
-    [[27, 43], [29.5, 38], [29.5, 29.5]]
-  ];
-  const ROADS = half.concat(half.map(l => l.map(p => [35 - p[0], 59 - p[1]])));
-  const riverY = x => 29.5 + 2.2 * Math.sin((x - 17.5) * 0.28);   // in tiles
+  // 180 degrees, so no side has the better ground. Sides 0 and 2 start in the
+  // south, 1 and 3 in the north: two sides are on one team when both are even
+  // or both are odd.
+  const MAPS = {
+    duel: { W: 36, H: 60, players: 2, bridges: [17], fords: [5, 29], wave: [0.28, 2.2],
+      keeps: [[17.5, 52]], homes: [0],
+      villages: [['Ashby', 8, 45], ['Oakham', 27, 42], ['Millbrook', 12, 35]], north: ['Thorne', 'Westerly', 'Fenwick'],
+      roads: [[[17.5, 53], [17.5, 47], [17.5, 40], [17.5, 29.5]], [[17.5, 48], [13, 47], [8, 46]], [[17.5, 45], [22, 44], [27, 43]],
+        [[17.5, 38], [15, 37], [12, 36]], [[8, 46], [5.5, 41], [5.5, 29.5]], [[27, 43], [29.5, 38], [29.5, 29.5]]] },
+    teams: { W: 56, H: 64, players: 4, bridges: [14, 40], fords: [4, 27, 50], wave: [0.225, 2],
+      keeps: [[14.5, 56], [40.5, 56]], homes: [0, 1],
+      villages: [['Ashby', 6, 48], ['Oakham', 49, 49], ['Kingsmead', 28, 52], ['Millbrook', 21, 41], ['Harrow', 34, 40]],
+      north: ['Thorne', 'Westerly', 'Queensgate', 'Fenwick', 'Ravensby'],
+      roads: [[[14.5, 57], [14.5, 50], [14.5, 42], [14.5, 31.5]], [[40.5, 57], [40.5, 50], [40.5, 42], [40.5, 31.5]],
+        [[14.5, 51], [10, 50], [6, 49]], [[40.5, 52], [45, 51], [49, 50]], [[14.5, 53], [21, 54], [28, 53], [34, 54], [40.5, 53]],
+        [[14.5, 44], [18, 43], [21, 42]], [[40.5, 43], [37, 42], [34, 41]], [[21, 42], [27.5, 39], [34, 41]], [[27.5, 39], [27.5, 31.5]],
+        [[6, 49], [4.5, 42], [4.5, 31.5]], [[49, 50], [50.5, 42], [50.5, 31.5]]] }
+  };
   const GRASS = 0, TREE = 1, RIVER = 2, BRIDGE = 3, FORD = 4, ROAD = 5, WALL = 6;
 
   function segDist(px, py, a, b) {
@@ -71,27 +76,55 @@
     const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   }
-  const grid = new Uint8Array(W * H);
-  (function build() {
+  // The map in play. Only one is loaded at a time; load() swaps it.
+  let map = '', W, H, WW, WH, VILLAGES, KEEPS, ROADS, HOMES, BRIDGES, FORDS, FIELDS, grid, gs, from, shut;
+  const built = {};
+  const riverY = x => H / 2 - 0.5 + M.wave[1] * Math.sin((x - W / 2 + 0.5) * M.wave[0]);   // in tiles
+  let M = null;
+  function load(name) {
+    if (!MAPS[name]) name = 'duel'; if (name === map) return api;
+    map = name; M = MAPS[name]; W = M.W; H = M.H; WW = W * T; WH = H * T;
+    const turn = p => [W - 1 - p[0], H - 1 - p[1]];
+    KEEPS = []; for (const k of M.keeps) KEEPS.push({ tx: k[0], ty: k[1] }, { tx: W - 1 - k[0], ty: H - 1 - k[1] });
+    VILLAGES = M.villages.map(v => ({ name: v[0], tx: v[1], ty: v[2] })).concat(M.villages.map((v, i) => ({ name: M.north[i], tx: W - 1 - v[1], ty: H - 1 - v[2] })));
+    HOMES = []; for (const h of M.homes) HOMES.push(h, h + M.villages.length);
+    ROADS = M.roads.concat(M.roads.map(l => l.map(turn))); BRIDGES = M.bridges; FORDS = M.fords; FIELDS = fields();
+    gs = new Float32Array(W * H); from = new Int32Array(W * H); shut = new Uint8Array(W * H);
+    grid = built[name] || (built[name] = build()); return api;
+  }
+  // Fixed places to farm, in map pixels: beside every village and every keep.
+  // v is the village the field belongs to, or -1.
+  function fields() {
+    const l = [], half = M.villages.length;
+    for (let i = 0; i < half; i++) for (const s of [-1, 1]) {
+      const v = VILLAGES[i]; if (roadDist(v.tx + s * 2.8, v.ty) < 0.7) continue;
+      l.push({ x: (v.tx + 0.5) * T + s * 44, y: (v.ty + 0.5) * T - 4, v: i }, { x: WW - (v.tx + 0.5) * T - s * 44, y: WH - (v.ty + 0.5) * T + 4, v: i + half });
+    }
+    for (const k of KEEPS) for (const s of [-1, 1]) l.push({ x: (k.tx + 0.5) * T + s * 70, y: (k.ty + 0.5) * T, v: -1 });
+    return l;
+  }
+  function build() {
+    const grid = new Uint8Array(W * H), pair = (l, x) => l.some(b => x === b || x === b + 1);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const lower = y >= 30, mx = lower ? x : 35 - x, my = lower ? y : 59 - y;
+      const lower = y >= H / 2, mx = lower ? x : W - 1 - x, my = lower ? y : H - 1 - y;
       const rd = roadDist(x, y), inRiver = Math.abs(y - riverY(x)) < 1.7;
       let v = GRASS;
       const edge = x === 0 || y === 0 || x === W - 1 || y === H - 1;
-      if (inRiver) v = (x === 17 || x === 18) ? BRIDGE : (x === 5 || x === 6 || x === 29 || x === 30) ? FORD : RIVER;
+      if (inRiver) v = pair(BRIDGES, x) ? BRIDGE : pair(FORDS, x) ? FORD : RIVER;
       else if (rd < 0.75) v = ROAD;
       else if (edge) v = TREE;
       else {
         const nearV = VILLAGES.some(q => Math.abs(q.tx - x) < 4 && Math.abs(q.ty - y) < 4);
         const nearK = KEEPS.some(q => Math.hypot(q.tx - x, q.ty - y) < 7);
-        const shore = Math.abs(y - riverY(x)) < 3;
-        if (!nearV && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > 0.57) v = TREE;
+        const shore = Math.abs(y - riverY(x)) < 3, nearF = FIELDS.some(f => Math.abs(f.x / T - 0.5 - x) < 2.2 && Math.abs(f.y / T - 0.5 - y) < 2.2);
+        if (!nearV && !nearF && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > 0.57) v = TREE;
       }
       grid[y * W + x] = v;
     }
-    for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y) * W + 16 + x] = WALL;
+    for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y) * W + Math.floor(k.tx) - 1 + x] = WALL;
     for (const v of VILLAGES) for (let x = -1; x <= 1; x++) grid[(v.ty - 2) * W + v.tx + x] = WALL;
-  })();
+    return grid;
+  }
 
   const seasonAt = t => Math.min(3, Math.floor(t / SEASON));
   const riverAt = t => t < SEASON ? 'flood' : t < FREEZE ? 'low' : t < THAW ? 'ice' : 'flood';
@@ -119,7 +152,6 @@
   }
 
   // A* over tiles. Always returns a route, to the closest reachable tile if need be.
-  const gs = new Float32Array(W * H), from = new Int32Array(W * H), shut = new Uint8Array(W * H);
   function findPath(x0, y0, x1, y1, river) {
     const goal = nearestOpen(x1, y1, river), start = nearestOpen(x0, y0, river);
     const sx = Math.floor(start.x / T), sy = Math.floor(start.y / T), ex = Math.floor(goal.x / T), ey = Math.floor(goal.y / T);
@@ -180,6 +212,7 @@
   }
 
   // ------------------------------------------------------------ match state
+  const foes = (a, b) => ((a ^ b) & 1) === 1, dirOf = s => s & 1 ? 1 : -1, allyOf = (S, s) => S.sides[s ^ 2] && !S.sides[s ^ 2].out ? s ^ 2 : -1;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   function rnd(S) {
     S.seed = (S.seed + 0x6D2B79F5) | 0;
@@ -187,49 +220,70 @@
     r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   }
+  // opts: map, seed, level (0 to 2), bots (which sides the computer plays),
+  // gentle (sides whose computer player always plays at normal strength)
   function newMatch(opts) {
-    opts = opts || {};
-    const S = { v: 1, t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), level: opts.level == null ? 1 : opts.level, versus: !!opts.versus,
-      units: [], riders: [], events: [], over: null, river: 'flood',
+    opts = opts || {}; load(opts.map || 'duel');
+    const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
+    const S = { v: 2, map, t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
-      villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: i === 0 ? 0 : i === 3 ? 1 : -1, taker: -1, take: 0 })),
-      sides: [0, 1].map(() => ({ gold: 90, food: 85, free: RIDERS, respawn: [], queue: [], ai: {}, hungry: false,
-        stat: { trained: 0, lost: 0, ridersLost: 0, ridersCut: 0, sent: 0 } })) };
-    for (let s = 0; s < 2; s++) {
-      const k = S.keeps[s], d = s ? 1 : -1;
+      villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
+      sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
+        return { gold: 90, food: 75, free: RIDERS, respawn: [], queue: [], ai: {}, hungry: false, out: false, bot: !!bots[s], lvl,
+          boost: bots[s] ? [0.62, 0.88, 1.05][lvl] : 1, stat: { trained: 0, lost: 0, ridersLost: 0, ridersCut: 0, sent: 0 } }; }) };
+    for (let s = 0; s < n; s++) {
+      const k = S.keeps[s], d = dirOf(s);
       addUnit(S, s, 'king', k.x, k.y + d * 66);
       addUnit(S, s, 'spear', k.x - 34, k.y + d * 78);
       addUnit(S, s, 'spear', k.x + 34, k.y + d * 78);
       addUnit(S, s, 'archer', k.x, k.y + d * 102);
+      toField(S, addUnit(S, s, 'farmer', k.x - d * 44, k.y + d * 34), k);
     }
     return S;
   }
   function addUnit(S, side, type, x, y) {
     const d = TYPES[type], p = nearestOpen(x, y, S.river);
     const u = { id: ++S.n, side, type, x: p.x, y: p.y, hp: d.men * d.hp, max: d.men * d.hp, mode: 'hold', gx: p.x, gy: p.y,
-      path: [], tid: 0, foe: 0, fight: 0, stamp: 0, calm: 0, look: rnd(S) * 0.3, repath: 0, face: side ? 1 : -1, moving: false, cold: false };
+      path: [], tid: 0, foe: 0, fight: 0, stamp: 0, calm: 0, look: rnd(S) * 0.3, repath: 0, face: side & 1 ? 1 : -1, moving: false, cold: false, work: 0, field: -1 };
     S.units.push(u); return u;
   }
   const kingOf = (S, s) => S.units.find(u => u.side === s && u.type === 'king');
-  const squadsOf = (S, s) => S.units.filter(u => u.side === s && u.type !== 'king');
+  const squadsOf = (S, s) => S.units.filter(u => u.side === s && u.type !== 'king' && u.type !== 'farmer');   // soldiers only
+  const farmersOf = (S, s) => S.units.filter(u => u.side === s && u.type === 'farmer');
+  const farmCap = (S, s) => FARMS + owned(S, s);
   const entity = (S, id) => id < 10 ? S.keeps.find(k => k.id === id && k.hp > 0) : S.units.find(u => u.id === id);
   const menOf = u => Math.ceil(u.hp / TYPES[u.type].hp);
   const owned = (S, s) => S.villages.filter(v => v.owner === s).length;
+  const teamOwns = (S, s) => S.villages.filter(v => v.owner >= 0 && !foes(v.owner, s)).length;
   const capOf = (S, s) => 4 + owned(S, s);
   const powerOf = u => TYPES[u.type].power * u.hp / u.max;
   function income(S, s) {
     const q = seasonAt(S.t), o = owned(S, s), n = squadsOf(S, s).length;
-    return { gold: GOLD_KEEP + GOLD_VILLAGE * o, food: KEEP_FOOD[q] + FOOD_YIELD[q] * o - EAT * n * (q === 3 ? 1.35 : 1) };
+    return { gold: GOLD_KEEP + GOLD_VILLAGE * o, food: HARVEST * SEASON_FOOD[q] * farmersOf(S, s).filter(u => u.work >= 1).length - EAT * n };
+  }
+  const near2 = (S, side, x, y, d) => S.units.some(u => foes(u.side, side) && u.type !== 'farmer' && Math.hypot(u.x - x, u.y - y) < d);
+  function mayFarm(S, side, f) { const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
+  const taken = (S, i, but) => S.units.some(u => u.type === 'farmer' && u !== but && (u.field === i || u.mode === 'go' && Math.hypot(u.gx - FIELDS[i].x, u.gy - FIELDS[i].y) < 10));
+  function freeField(S, side, x, y, reach, but, skip) {       // the nearest field these farmers could work
+    let best = -1, bd = reach;
+    FIELDS.forEach((f, i) => { const d = Math.hypot(f.x - x, f.y - y); if (d < bd && mayFarm(S, side, f) && !taken(S, i, but) && !(skip && skip.has(i))) { bd = d; best = i; } });
+    return best;
   }
   function whyNot(S, side, type) {             // what stops this side raising a squad, if anything
     const d = TYPES[type], p = S.sides[side];
-    return S.over || p.gold < d.cost ? 'gold' : squadsOf(S, side).length >= capOf(S, side) ? 'cap' : p.food < d.food ? 'food' : null;
+    return S.over || p.out || p.gold < d.cost ? 'gold' : (type === 'farmer' ? farmersOf(S, side).length >= farmCap(S, side) : squadsOf(S, side).length >= capOf(S, side)) ? (type === 'farmer' ? 'farms' : 'cap') : p.food < d.food ? 'food' : null;
+  }
+  function toField(S, u, k) {                 // new farmers set off for the nearest safe field on their own
+    const unsafe = new Set(); FIELDS.forEach((f, i) => { if (near2(S, u.side, f.x, f.y, 130)) unsafe.add(i); });
+    const i = freeField(S, u.side, k.x, k.y, 420, u, unsafe); if (i < 0) return;
+    u.mode = 'go'; u.gx = FIELDS[i].x; u.gy = FIELDS[i].y; u.path = findPath(u.x, u.y, u.gx, u.gy, S.river);
   }
   function train(S, side, type) {
     const d = TYPES[type], p = S.sides[side], no = whyNot(S, side, type); if (no) return no;
-    p.gold -= d.cost; p.food -= d.food; p.stat.trained++;
-    const k = S.keeps[side], dir = side ? 1 : -1, n = p.stat.trained;
+    p.gold -= d.cost; p.food -= d.food; if (type !== 'farmer') p.stat.trained++; p.made = (p.made || 0) + 1;
+    const k = S.keeps[side], dir = dirOf(side), n = p.made;
     const u = addUnit(S, side, type, k.x + ((n * 37) % 90) - 45, k.y + dir * (38 + (n % 2) * 24));
+    if (type === 'farmer') toField(S, u, k);
     S.events.push({ e: 'trained', side, id: u.id, x: u.x, y: u.y });
     return u;
   }
@@ -245,10 +299,14 @@
     if (order.kind === 'go') {
       // Give each squad its own place, so they do not all stand on one spot.
       order.slots = {};
-      const cols = Math.min(3, Math.ceil(Math.sqrt(us.length)));
-      us.forEach((u, i) => {
-        const row = (i / cols) | 0, inRow = Math.min(cols, us.length - row * cols), c = i % cols;
-        order.slots[u.id] = nearestOpen(order.x + (c - (inRow - 1) / 2) * 36, order.y + row * 28 * (side ? -1 : 1), S.river);
+      const army = us.filter(u => u.type !== 'farmer'), cols = Math.min(3, Math.ceil(Math.sqrt(army.length))), used = new Set();
+      for (const u of us) if (u.type === 'farmer') {        // farmers make for the nearest free field
+        const f = freeField(S, side, order.x, order.y, us.length > army.length + 1 ? 160 : 40, u, used); if (f >= 0) used.add(f);
+        order.slots[u.id] = f >= 0 ? { x: FIELDS[f].x, y: FIELDS[f].y } : nearestOpen(order.x, order.y, S.river);
+      }
+      army.forEach((u, i) => {
+        const row = (i / cols) | 0, inRow = Math.min(cols, army.length - row * cols), c = i % cols;
+        order.slots[u.id] = nearestOpen(order.x + (c - (inRow - 1) / 2) * 36, order.y - row * 28 * dirOf(side), S.river);
       });
     }
     const far = [];
@@ -275,12 +333,14 @@
   function obey(S, u, o) {
     if (o.stamp < u.stamp) return;             // an older order that arrived late
     u.stamp = o.stamp; u.foe = 0; u.tid = 0;
-    if (o.kind === 'attack') { u.mode = 'attack'; u.tid = o.tid; u.path = []; u.repath = 0; return; }
+    if (o.kind === 'attack' && u.type === 'trebuchet' && o.tid >= 10) return;      // nor do trebuchets fight men
+    if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.path = []; u.repath = 0; return; }
     let g;
     if (o.kind === 'go') { g = o.slots && o.slots[u.id] || o; u.calm = u.fight ? 4 : 0; u.mode = 'go'; }
+    else if (o.kind === 'attack') return;           // farmers do not fight
     else {
       const k = o.kind === 'back' ? S.keeps[u.side] : kingOf(S, u.side) || S.keeps[u.side];
-      const a = (u.id * 2.4) % 6.28, dir = u.side ? 1 : -1;
+      const a = (u.id * 2.4) % 6.28, dir = dirOf(u.side);
       g = o.kind === 'back' ? { x: k.x + ((u.id * 31) % 100) - 50, y: k.y + dir * (42 + (u.id % 2) * 22) } : { x: k.x + Math.cos(a) * 38, y: k.y + Math.sin(a) * 38 };
       u.mode = 'back';
     }
@@ -290,7 +350,7 @@
 
   // ------------------------------------------------------------------- step
   function step(S) {
-    if (S.over) return;
+    if (S.over) return; if (S.map !== map) load(S.map);
     const dt = STEP, was = seasonAt(S.t);
     S.t += dt;
     const q = seasonAt(S.t), river = riverAt(S.t);
@@ -306,7 +366,7 @@
       for (const r of S.riders) r.repath = 0;
     }
     economy(S, q, dt);
-    for (const u of S.units) if (u.hp > 0) think(S, u, dt);
+    for (const u of S.units) if (u.hp > 0) u.type === 'farmer' ? till(S, u, dt) : think(S, u, dt);
     for (const u of S.units) if (u.hp > 0) act(S, u, q, dt);
     separate(S, dt);
     for (const k of S.keeps) keepFire(S, k, dt);
@@ -314,8 +374,8 @@
     for (const v of S.villages) capture(S, v, dt);
     bury(S);
     if (S.over) return;
-    for (let s = 0; s < 2; s++) {
-      const p = S.sides[s];
+    for (let s = 0; s < S.sides.length; s++) {
+      const p = S.sides[s]; if (p.out) continue;
       p.respawn = p.respawn.map(x => x - dt).filter(x => x > 0 || !(p.free++, true));
       while (p.free > 0 && p.queue.length) {
         const o = p.queue.shift(), king = kingOf(S, s), far = [];
@@ -326,8 +386,8 @@
     if (S.t >= YEAR) yearEnd(S);
   }
   function economy(S, q, dt) {
-    for (let s = 0; s < 2; s++) {
-      const p = S.sides[s], i = income(S, s), boost = s === 1 && !S.versus ? [0.62, 0.88, 1.15][S.level] : 1;
+    for (let s = 0; s < S.sides.length; s++) {
+      const p = S.sides[s]; if (p.out) continue; const i = income(S, s), boost = p.bot ? p.boost : 1;
       p.gold = Math.min(999, p.gold + i.gold * dt * boost);
       p.food = Math.max(0, Math.min(999, p.food + i.food * dt));
       const h = p.food <= 0 && i.food < 0;
@@ -336,13 +396,19 @@
     }
     for (const u of S.units) {
       const p = S.sides[u.side], home = supplied(S, u);
-      u.cold = u.type !== 'king' && q === 3 && !home;
-      if (u.type !== 'king' && (p.hungry || u.cold)) u.hp -= u.max * (p.hungry ? 0.004 : 0) * dt + u.max * (u.cold ? 0.0035 : 0) * dt;
+      u.cold = u.type !== 'king' && u.type !== 'farmer' && q === 3 && !home;
+      if (u.type !== 'king' && u.type !== 'farmer' && (p.hungry || u.cold)) u.hp -= u.max * (p.hungry ? 0.004 : 0) * dt + u.max * (u.cold ? 0.0035 : 0) * dt;
       else if (home && !u.fight && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.014 * dt);
     }
   }
   function supplied(S, u) {
-    return dist(u, S.keeps[u.side]) < 190 || S.villages.some(v => v.owner === u.side && dist(u, v) < 120);
+    return S.keeps.some(k => k.hp > 0 && !foes(k.side, u.side) && dist(u, k) < 190) || S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 120);
+  }
+  function till(S, u, dt) {                   // farmers standing in a field set up, then harvest
+    let at = -1;
+    if (!u.path.length) FIELDS.forEach((f, i) => { if (Math.hypot(f.x - u.x, f.y - u.y) < 14 && mayFarm(S, u.side, f) && !S.units.some(w => w !== u && w.type === 'farmer' && w.field === i)) at = i; });
+    if (at !== u.field) { u.field = at; u.work = 0; }
+    if (at >= 0) { u.work = Math.min(1, u.work + dt / SET_UP); if (u.mode === 'hold') { u.gx = FIELDS[at].x; u.gy = FIELDS[at].y; } }
   }
   function think(S, u, dt) {
     u.calm = Math.max(0, u.calm - dt);
@@ -355,27 +421,28 @@
       if (!t) { u.mode = 'hold'; u.tid = 0; u.gx = u.x; u.gy = u.y; u.path = []; }
       else if (t.type === 'keep' || dist(t, u) < d.aggro) {
         // Deal with whoever is in the way before striking the walls.
-        const near = t.type === 'keep' ? nearestFoe(S, u, d.range + 26) : null;
+        const near = t.type === 'keep' && u.type !== 'trebuchet' ? nearestFoe(S, u, d.range + 26) : null;
         u.foe = near ? near.id : t.id; return;
       }
     }
-    let foe = nearestFoe(S, u, d.aggro);
+    let foe = u.type === 'trebuchet' ? null : nearestFoe(S, u, d.aggro);
     if (foe && u.mode === 'hold' && Math.hypot(foe.x - u.gx, foe.y - u.gy) > d.aggro + 45) foe = null;
-    if (!foe && u.mode === 'hold') { const k = S.keeps[1 - u.side]; if (k.hp > 0 && dist(k, u) < d.range + 60) foe = k; }
+    if (!foe && u.mode === 'hold') { for (const k of S.keeps) if (foes(k.side, u.side) && k.hp > 0 && dist(k, u) < (u.type === 'trebuchet' ? d.range + 26 : d.range + 60)) foe = k; }
     if (u.mode === 'attack' && !foe) foe = entity(S, u.tid);
     u.foe = foe ? foe.id : 0;
   }
   function nearestFoe(S, u, r) {
     let best = null, bd = r;
-    for (const v of S.units) if (v.side !== u.side && v.hp > 0) { const d = dist(u, v); if (d < bd) { bd = d; best = v; } }
+    for (const v of S.units) if (foes(v.side, u.side) && v.hp > 0) { const d = dist(u, v) + (v.type === 'farmer' ? 35 : 0); if (d < bd) { bd = d; best = v; } }   // soldiers first, farmers after
     return best;
   }
   function act(S, u, q, dt) {
     const d = TYPES[u.type], foe = u.foe ? entity(S, u.foe) : null;
-    u.fight = 0; u.moving = false;
+    u.fight = 0; u.moving = false; const treb = u.type === 'trebuchet';
     if (foe && foe.hp > 0) {
       const reach = d.range + (foe.type === 'keep' ? 26 : 0), gap = dist(u, foe);
       if (gap <= reach) {
+        if (treb && u.work < 1) { u.work = Math.min(1, u.work + dt / AIM); u.face = foe.x >= u.x ? 1 : -1; return; }
         u.fight = foe.id; u.face = foe.x >= u.x ? 1 : -1;
         foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * guarded(S, foe) * dt;
         if (foe.type === 'keep') foe.hit = 1;
@@ -401,7 +468,7 @@
     const dx = x - u.x, dy = y - u.y, l = Math.hypot(dx, dy); if (l < 0.01) return true;
     const m = Math.min(l, speed * pace(q, u.x, u.y) * dt), nx = u.x + dx / l * m, ny = u.y + dy / l * m;
     if (!open(tileAt(nx, ny), S.river) && open(tileAt(u.x, u.y), S.river)) return false;
-    u.x = nx; u.y = ny; u.moving = true; if (Math.abs(dx) > 1) u.face = dx > 0 ? 1 : -1;
+    u.x = nx; u.y = ny; u.moving = true; if (u.type === 'trebuchet') u.work = 0; if (Math.abs(dx) > 1) u.face = dx > 0 ? 1 : -1;
     return true;
   }
   function follow(S, u, speed, q, dt) {
@@ -414,7 +481,7 @@
   }
   function separate(S, dt) {
     for (let i = 0; i < S.units.length; i++) for (let j = i + 1; j < S.units.length; j++) {
-      const a = S.units[i], b = S.units[j]; if (a.side !== b.side) continue;
+      const a = S.units[i], b = S.units[j]; if (foes(a.side, b.side) || a.type === 'farmer' || b.type === 'farmer') continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, want = a.type === 'king' || b.type === 'king' ? 20 : 27;
       if (d >= want) continue;
       const m = (want - d) * 1.5 * dt, ux = d < 0.2 ? 1 : dx / d, uy = d < 0.2 ? 0 : dy / d;
@@ -428,14 +495,14 @@
     k.hit = Math.max(0, (k.hit || 0) - dt); k.aim = 0;
     if (k.hp <= 0) return;
     let best = null, bd = KEEP_RANGE;
-    for (const u of S.units) if (u.side !== k.side && u.hp > 0) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
+    for (const u of S.units) if (foes(u.side, k.side) && u.hp > 0) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
     if (best) { best.hp -= KEEP_DPS * dt; k.aim = best.id; }
     else if (k.hp < k.max && !k.hit) k.hp = Math.min(k.max, k.hp + 2 * dt);
   }
   function ride(S, r, q, dt) {
     if (r.hp <= 0) return;
     // Squads that are not already fighting cut down riders who pass too close.
-    for (const u of S.units) if (u.side !== r.side && !u.fight && u.hp > 0) {
+    for (const u of S.units) if (foes(u.side, r.side) && !u.fight && u.hp > 0 && u.type !== 'farmer') {
       const d = dist(u, r);
       if (u.type === 'archer' ? d < 62 : d < 27) { r.hp -= (u.type === 'archer' ? 10 : 42) * dt; r.by = u.id; }
     }
@@ -454,43 +521,57 @@
     follow(S, r, RIDER_SPEED, q, dt);
   }
   function capture(S, v, dt) {
-    let a = 0, b = 0;
-    for (const u of S.units) if (dist(u, v) < 46) u.side ? b++ : a++;
+    let a = 0, b = 0, near = null, nd = 46;
+    for (const u of S.units) { const d = dist(u, v); if (d >= 46 || u.type === 'farmer') continue; u.side & 1 ? b++ : a++; if (d < nd) { nd = d; near = u; } }
     v.contested = a > 0 && b > 0;
-    const s = a && !b ? 0 : b && !a ? 1 : -1;
-    if (s < 0) { if (!a && !b && v.take > 0) v.take = Math.max(0, v.take - dt / 8); return; }
-    if (v.owner === s) { v.take = Math.max(0, v.take - dt / 4); return; }
-    if (v.taker !== s) { v.taker = s; v.take = 0; }
+    if (!near || v.contested) { if (!near && v.take > 0) v.take = Math.max(0, v.take - dt / 8); return; }
+    const s = near.side;
+    if (v.owner >= 0 && !foes(v.owner, s)) { v.take = Math.max(0, v.take - dt / 4); return; }
+    if (v.taker < 0 || foes(v.taker, s)) { v.taker = s; v.take = 0; }
     v.take += dt / (v.owner < 0 ? 7 : 11);
     if (v.take >= 1) {
-      const old = v.owner; v.owner = s; v.take = 0; v.taker = -1;
-      S.events.push({ e: 'village', side: s, old, i: v.i, x: v.x, y: v.y });
+      const old = v.owner; v.owner = v.taker; v.take = 0; v.taker = -1;
+      S.events.push({ e: 'village', side: v.owner, old, i: v.i, x: v.x, y: v.y });
     }
   }
   function bury(S) {
     for (const r of S.riders) if (r.hp <= 0) {
-      const p = S.sides[r.side]; p.respawn.push(RIDER_RESPAWN); p.stat.ridersLost++; S.sides[1 - r.side].stat.ridersCut++;
+      const p = S.sides[r.side], by = r.by && S.units.find(u => u.id === r.by); p.respawn.push(RIDER_RESPAWN); p.stat.ridersLost++; if (by) S.sides[by.side].stat.ridersCut++;
       S.events.push({ e: 'riderLost', side: r.side, x: r.x, y: r.y, ids: r.back ? [] : r.stops.slice() });
     } else if (r.home) S.sides[r.side].free++;
     S.riders = S.riders.filter(r => r.hp > 0 && !r.home);
-    let dead = null;
+    const fallen = [];
     for (const u of S.units) if (u.hp <= 0) {
-      if (u.type === 'king') dead = dead === null ? u.side : dead;
-      else { S.sides[u.side].stat.lost++; S.events.push({ e: 'dead', side: u.side, type: u.type, x: u.x, y: u.y }); }
+      if (u.type === 'king') fallen.push([u.side, 'king', u.x, u.y]);
+      else { if (u.type !== 'farmer') S.sides[u.side].stat.lost++; S.events.push({ e: 'dead', side: u.side, type: u.type, x: u.x, y: u.y }); }
     }
     S.units = S.units.filter(u => u.hp > 0);
-    if (dead !== null) return finish(S, 1 - dead, 'king');
-    for (const k of S.keeps) if (k.hp <= 0) return finish(S, 1 - k.side, 'keep');
+    for (const k of S.keeps) if (k.hp <= 0 && !S.sides[k.side].out && !fallen.some(f => f[0] === k.side)) fallen.push([k.side, 'keep', k.x, k.y]);
+    for (const f of fallen) if (!S.over) fall(S, f[0], f[1], f[2], f[3]);
+  }
+  // A lord is out when his king dies or his keep falls. With an ally still
+  // standing, his men and villages pass to the ally. Without one, it is over.
+  function fall(S, side, why, x, y) {
+    const p = S.sides[side], ally = allyOf(S, side);
+    p.out = true; p.queue = []; S.riders = S.riders.filter(r => r.side !== side);
+    if (ally < 0) return finish(S, side & 1 ? 0 : 1, why);
+    S.keeps[side].hp = 0; S.units = S.units.filter(u => !(u.side === side && u.type === 'king'));
+    for (const u of S.units) if (u.side === side) { u.side = ally; u.stamp = 0; }
+    for (const v of S.villages) { if (v.owner === side) v.owner = ally; if (v.taker === side) v.taker = ally; }
+    S.events.push({ e: 'fallen', side, ally, why, x, y });
   }
   function yearEnd(S) {
-    const v = [owned(S, 0), owned(S, 1)], a = [0, 1].map(s => squadsOf(S, s).reduce((n, u) => n + powerOf(u), 0));
+    const v = [teamOwns(S, 0), teamOwns(S, 1)], a = [0, 0];
+    for (const u of S.units) if (u.type !== 'king') a[u.side & 1] += powerOf(u);
     if (v[0] !== v[1]) finish(S, v[0] > v[1] ? 0 : 1, 'villages');
     else finish(S, a[0] >= a[1] ? 0 : 1, 'army');
   }
-  function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }
+  function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { T, W, H, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, KEEP_RANGE, VILLAGES, KEEPS, ROADS,
-    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, grid, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
-    newMatch, step, issue, train, whyNot, kingOf, squadsOf, entity, menOf, owned, capOf, powerOf, income, supplied, dist, rnd };
+  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, KEEP_RANGE, MAPS, load,
+    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
+    newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
+  for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS })) Object.defineProperty(api, k, { get, enumerable: true });
+  load('duel');
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

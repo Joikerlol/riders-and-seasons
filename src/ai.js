@@ -7,18 +7,17 @@
 
   function run(S, side) {
     if (S.over) return;
-    const me = S.sides[side], ai = me.ai, foe = 1 - side;
-    if (S.t < (ai.next || 0)) return;
-    const level = side === 1 ? S.level : 1;
+    const me = S.sides[side], ai = me.ai, level = me.lvl, mid = Sim.H * 8;   // the river, in map pixels
+    if (me.out || S.t < (ai.next || 0)) return;
     ai.next = S.t + [6, 3, 2][level];
     ai.told = ai.told || {};
     const king = Sim.kingOf(S, side), keep = S.keeps[side]; if (!king) return;
-    const mine = Sim.squadsOf(S, side), theirs = S.units.filter(u => u.side === foe);
-    const q = Sim.seasonAt(S.t), dir = side ? 1 : -1;
+    const mine = Sim.squadsOf(S, side), theirs = S.units.filter(u => Sim.foes(u.side, side) && u.type !== 'farmer'), ally = Sim.allyOf(S, side);
+    const q = Sim.seasonAt(S.t), dir = Sim.dirOf(side), against = S.sides.filter((p, s) => !p.out && Sim.foes(s, side)).length || 1;
     const near = (p, list, r) => list.filter(u => dist(u, p) < r);
     const sum = l => l.reduce((n, u) => n + Sim.powerOf(u), 0);
 
-    recruit(S, side, me, mine, theirs, level);
+    const farmers = Sim.farmersOf(S, side); recruit(S, side, me, mine, theirs, level, farmers);
 
     // Never repeat an order, and never pester a squad that was just told something.
     const tell = (us, order, key, wait) => {
@@ -27,23 +26,32 @@
       for (const u of go) ai.told[u.id] = { key, t: S.t };
       Sim.issue(S, side, go.map(u => u.id), order);
     };
-    for (const id in ai.told) if (!mine.some(u => u.id == id)) delete ai.told[id];
+    for (const id in ai.told) if (!mine.some(u => u.id == id) && !farmers.some(u => u.id == id)) delete ai.told[id];
+
+    // Farmers run from soldiers, and go back to a safe field afterwards.
+    for (const u of farmers) {
+      if (near(u, theirs, [70, 95, 110][level]).length) { if (dist(u, keep) > 90) tell([u], { kind: 'back' }, 'flee', 3); continue; }
+      if (u.field >= 0 || u.path.length) continue;
+      const bad = new Set(); Sim.FIELDS.forEach((f, i) => { if (near(f, theirs, 170).length) bad.add(i); });
+      const i = Sim.freeField(S, side, keep.x, keep.y, 430, u, bad); if (i >= 0) tell([u], { kind: 'go', x: Sim.FIELDS[i].x, y: Sim.FIELDS[i].y }, 'farm' + i, 8);
+    }
 
     // Get off the ice before it breaks.
     const iceSoon = S.river === 'ice' && S.t > Sim.THAW - 22;
     const wet = u => { const v = Sim.tileAt(u.x, u.y); return v === Sim.RIVER || v === Sim.FORD; };
 
     // 1. Defend: answer the most dangerous intruder near something we own.
-    const free = new Set(mine);
+    const engines = mine.filter(u => u.type === 'trebuchet'), free = new Set(mine.filter(u => u.type !== 'trebuchet'));
     const posts = S.villages.filter(v => v.owner === side).map(v => ({ x: v.x, y: v.y, r: 125, w: 1, k: 'v' + v.i }));
     posts.push({ x: keep.x, y: keep.y, r: 190, w: 3, k: 'keep' });
+    if (ally >= 0) posts.push({ x: S.keeps[ally].x, y: S.keeps[ally].y, r: 150, w: 1.2, k: 'ally' });
     const alarms = posts.map(p => ({ p, us: near(p, theirs, p.r) })).filter(a => a.us.length)
       .sort((a, b) => sum(b.us) * b.p.w - sum(a.us) * a.p.w);
     for (const a of alarms) {
       const need = sum(a.us) * 1.35, team = []; let have = 0;
       const pool = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id) || a.p.k === 'keep').sort((x, y) => dist(x, a.p) - dist(y, a.p));
       for (const u of pool) { if (have >= need) break; team.push(u); have += Sim.powerOf(u); }
-      if (have < sum(a.us) * 0.55 && a.p.k !== 'keep') {     // hopeless: save the men
+      if (have < sum(a.us) * 0.55 && a.p.k !== 'keep' && a.p.k !== 'ally') {     // hopeless: save the men
         tell(team, { kind: 'back' }, 'home', 10); team.forEach(u => free.delete(u)); continue;
       }
       const t = a.us.slice().sort((x, y) => dist(x, a.p) - dist(y, a.p))[0];
@@ -52,7 +60,7 @@
     }
 
     // 2. Attack in waves, once strong enough.
-    const total = sum(mine), rival = sum(theirs.filter(u => u.type !== 'king'));
+    const total = sum(mine), rival = sum(theirs.filter(u => u.type !== 'king')) / against;
     if (ai.wave) {
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);
@@ -64,8 +72,11 @@
         if (w.stage === 'gather') {
           const g = w.gather;
           tell(us, { kind: 'go', x: g.x, y: g.y }, 'gather' + w.t);
-          if (us.filter(u => dist(u, g) < 75).length >= us.length * 0.8 || S.t - w.t > 40) w.stage = 'march';
-        } else if (goal.keep) tell(us, { kind: 'attack', tid: goal.keep.id }, 'siege' + w.t);
+          if (us.filter(u => dist(u, g) < 75).length >= us.length * 0.8 || S.t - w.t > 40) { w.stage = 'march'; w.go = S.t; }
+        } else if (goal.keep) {                      // slow engines leave first
+          const slow = us.filter(u => u.type === 'trebuchet');
+          tell(slow.length && S.t - w.go < 16 ? slow : us, { kind: 'attack', tid: goal.keep.id }, 'siege' + w.t);
+        }
         else {
           tell(us, { kind: 'go', x: goal.x, y: goal.y }, 'take' + goal.i + w.t);
           if (S.villages[goal.i].owner === side) w.done = goal.i;
@@ -75,16 +86,17 @@
     if (!ai.wave && !iceSoon && S.t > (ai.rest || [210, 130, 95][level]) && S.t < Sim.YEAR - 70) {
       const pool = [...free], strong = sum(pool), late = q >= 2;
       if (pool.length >= 3 && (strong > rival * (late ? 0.95 : 1.1) || (pool.length >= Sim.capOf(S, side) - 1 && strong > rival * 0.8))) {
-        const enemyHolds = S.villages.filter(v => v.owner === foe).length;
-        const siege = S.t > [600, 480, 360][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1));
+        const enemyHolds = S.villages.filter(v => v.owner >= 0 && Sim.foes(v.owner, side)).length;
+        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1));
+        if (siege) for (const u of engines) pool.push(u);
         ai.wave = { ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
-          gather: Sim.nearestOpen(17.5 * 16 + (Sim.rnd(S) - 0.5) * 80, (side ? 20 : 39.5) * 16, S.river) };
+          gather: Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         pool.forEach(u => free.delete(u));
       }
     }
 
     // 3. Take empty villages, then leave the odd squad on watch.
-    const wanted = S.villages.filter(v => v.owner !== side && (v.owner < 0 || !near(v, theirs, 130).length) && (side ? v.y < 30 * 16 : v.y > 30 * 16))
+    const wanted = S.villages.filter(v => (v.owner < 0 || Sim.foes(v.owner, side) && !near(v, theirs, 130).length) && dir * (mid - v.y) > 0 && !(ally >= 0 && S.units.some(u => u.side === ally && dist(u, v) < 90)))
       .sort((a, b) => dist(a, keep) - dist(b, keep));
     for (const v of wanted) {
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0]; if (!us) break;
@@ -108,7 +120,7 @@
       const us = mine.filter(u => ai.wave.ids.includes(u.id));
       if (us.length) {
         const c = center(us); post = { x: c.x, y: c.y - dir * 95 };
-        const line = 30 * 16 - dir * 40;                    // he does not cross the river himself
+        const line = mid - dir * 40;                    // he does not cross the river himself
         if (dir * (post.y - line) > 0) post.y = line;
       }
     }
@@ -121,15 +133,20 @@
 
   function center(us) { return { x: us.reduce((n, u) => n + u.x, 0) / us.length, y: us.reduce((n, u) => n + u.y, 0) / us.length }; }
   function target(S, side, w) {
-    if (w.kind === 'keep') return { keep: S.keeps[1 - side] };
-    const me = S.keeps[side], v = S.villages.filter(v => v.owner !== side).sort((a, b) => dist(a, me) - dist(b, me))[0];
+    const me = S.keeps[side];
+    if (w.kind === 'keep') { const k = S.keeps.filter(k => k.hp > 0 && Sim.foes(k.side, side)).sort((a, b) => dist(a, me) - dist(b, me))[0]; return k ? { keep: k } : null; }
+    const v = S.villages.filter(v => v.owner < 0 || Sim.foes(v.owner, side)).sort((a, b) => dist(a, me) - dist(b, me))[0];
     return v ? { x: v.x, y: v.y, i: v.i } : null;
   }
-  function recruit(S, side, me, mine, theirs, level) {
+  function recruit(S, side, me, mine, theirs, level, farmers) {
+    const inc = Sim.income(S, side), q = Sim.seasonAt(S.t), arrived = farmers.filter(u => u.work >= 1).length;
+    // Enough hands in the fields to feed the army, with some to store.
+    const want = Math.min(Sim.farmCap(S, side), Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0));
+    if (farmers.length < want && mine.length >= 2 && !theirs.some(u => dist(u, S.keeps[side]) < 200)) { if (me.gold >= 45) Sim.train(S, side, 'farmer'); if (farmers.length < want - 1 || inc.food < 0 && arrived === farmers.length) return; }
     if (mine.length >= Sim.capOf(S, side)) return;
-    const inc = Sim.income(S, side), q = Sim.seasonAt(S.t);
-    if (me.food < 45 && inc.food < 0 || q === 3 && me.food < 90 && inc.food < -0.3) return;
+    if (me.food < 45 && inc.food < 0 || q >= 2 && me.food < 80 && inc.food < -0.5) return;
     const ai = me.ai;
+    if (S.t > [560, 430, 320][level] && mine.length >= 3 && !mine.some(u => u.type === 'trebuchet') && me.food > 60 && ai.want !== 'trebuchet' && (ai.nextEngine || 0) < S.t) { ai.want = 'trebuchet'; ai.nextEngine = S.t + 150; }
     if (!ai.want) {
       const n = t => theirs.filter(u => u.type === t).length + 0.6;
       const w = { spear: n('knight') * 1.3 + 0.5, archer: n('spear') * 1.1, knight: n('archer') * 1.2 };

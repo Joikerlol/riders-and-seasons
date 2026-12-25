@@ -2,7 +2,7 @@
 
 A medieval pixel-art RTS for mobile. Your orders travel by rider, and every match lasts one year.
 
-**Status:** first playable demo, against a computer rival or a friend online. A match lasts up to 16 minutes.
+**Status:** first playable demo, one on one or two on two, against the computer or friends online. A match lasts up to 16 minutes.
 
 ## Play
 
@@ -13,11 +13,14 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 - Tap a squad, then tap where it should go. Drag to look around and pinch to zoom.
 - Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way.
 - Spearmen beat knights, knights beat archers, archers beat spearmen.
+- Farmers working in fields grow all your food. The season multiplies the harvest: spring 2x, summer and autumn 1x, winter 0.5x. They cannot fight.
+- The trebuchet is the most expensive unit. It only strikes castles, from outside their archers' range, and must stand still to set up.
 - Win by killing the rival king or razing his keep. At the year's end, whoever holds more villages wins.
+- In two on two, a fallen lord's men and villages pass to his ally. A team loses when both its lords have fallen.
 
-## Play a friend
+## Play friends
 
-Tap **Play a friend**, then **Host a match**, and send the link or the five-letter code. The host plays blue, the guest plays red.
+Tap **Play friends**, host one on one or two on two, and send the link or the five-letter code. In two on two, up to four people pick seats, and the computer plays any seat left empty. If someone drops out, the computer takes over after 20 seconds and hands the seat back when they return.
 
 The two browsers talk through free public MQTT test relays (`broker.emqx.io` and `broker.hivemq.com`). Match data on them is public and there is no promise of uptime, which is fine for a demo but not for a release. The host's browser runs the match, so if the host closes the page, the match ends.
 
@@ -35,6 +38,6 @@ When you change any file in `src/`, raise the version everywhere it appears: `ve
 | `src/music.js` | The theme and sound effects, played live by the browser. |
 | `src/net.js` | The connection between two players. |
 | `src/title.js`, `src/main.js` | Title screen, drawing, touch controls and panels. |
-| `tools/simulate.js` | Plays whole matches without a screen: `node tools/simulate.js 30 1` |
+| `tools/simulate.js` | Plays whole matches without a screen: `node tools/simulate.js 30 1 duel` or `... teams` |
 
 See [DESIGN.md](DESIGN.md) for the design brief.
