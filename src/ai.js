@@ -23,6 +23,12 @@
     else if (stall && short && me.gold >= (me.food < 20 ? 60 : 130) && Sim.offer(S, side, 'buy') >= 16) Sim.train(S, side, 'buy');
     else if (stall && me.food > 280 && me.gold < 80 && inc0 > -0.5 && Sim.offer(S, side, 'sell') >= 12) Sim.train(S, side, 'sell');
 
+    // Scout towers go up at villages his voice does not reach, once things are calm there.
+    if (S.t > 170 && me.gold > 130 && me.food > 40 && S.towers.filter(w => w.side === side).length < Sim.TOWER.most && S.t > (ai.tower || 0)) {
+      const u = mine.find(u => u.mode === 'hold' && u.type !== 'trebuchet' && dist(u, keep) > 215 && dir * (mid - u.y) > 0 && !near(u, theirs, 190).length && !Sim.whyTower(S, side, u) && !S.towers.some(w => w.side === side && dist(w, u) < 170) && S.villages.some(v => v.owner === side && dist(v, u) < 60));
+      if (u) { ai.tower = S.t + 60; Sim.issue(S, side, [u.id], { kind: 'tower' }); ai.told[u.id] = { key: 'tower', t: S.t + 6 }; }
+    }
+
     const farmers = Sim.farmersOf(S, side); recruit(S, side, me, mine, theirs, level, farmers);
 
     // Never repeat an order, and never pester a squad that was just told something.
@@ -97,7 +103,7 @@
         const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
         const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1) || joint || (four && late && strong > rival * 1.1));
         if (siege) for (const u of engines) pool.push(u);
-        const stalls = S.markets.filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market
+        const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
           gather: Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         pool.forEach(u => free.delete(u));
@@ -117,6 +123,10 @@
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0];
       tell([us], { kind: 'go', x: v.x, y: v.y + 10 }, 'watch' + v.i, 25); free.delete(us);
     }
+    for (const u of [...free]) if (u.hp < u.max * 0.7 && u.type !== 'trebuchet') {           // the wounded rest at the nearest safe village
+      const v = S.villages.filter(v => v.owner >= 0 && !Sim.foes(v.owner, side) && !near(v, theirs, 150).length).sort((a, b) => dist(a, u) - dist(b, u))[0];
+      if (v) { if (dist(u, v) > 42) tell([u], { kind: 'go', x: v.x, y: v.y + 8 }, 'rest' + v.i, 8); free.delete(u); }
+    }
     const idle = [...free].filter(u => dist(u, keep) > 170);
     if (idle.length) tell(idle, { kind: 'back' }, 'home', 20);
 
@@ -124,8 +134,8 @@
     if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
 
     // 4. The king stays behind his army, close enough to command it.
-    let post = { x: keep.x, y: keep.y + dir * 46 };
-    if (ai.wave && king.hp > king.max * 0.6) {
+    let post = null;                                        // null: inside the castle
+    if (ai.wave && king.hp > king.max * 0.7) {
       const us = mine.filter(u => ai.wave.ids.includes(u.id));
       if (us.length) {
         const c = center(us); post = { x: c.x, y: c.y - dir * 95 };
@@ -133,7 +143,8 @@
         if (dir * (post.y - line) > 0) post.y = line;
       }
     }
-    if (near(king, theirs, 100).length || king.hp < king.max * 0.5) post = { x: keep.x, y: keep.y + dir * 40 };
+    if (near(king, theirs, 125).length || post && near(post, theirs, 125).length) post = null;
+    if (!post) { if (!king.inside && king.mode !== 'back') Sim.issue(S, side, [king.id], { kind: 'back' }); ai.kx = keep.x; ai.ky = keep.y; return; }
     const safe = Sim.nearestOpen(post.x, post.y, S.river);
     if (Math.hypot(safe.x - (ai.kx || king.x), safe.y - (ai.ky || king.y)) > 34) {
       ai.kx = safe.x; ai.ky = safe.y; Sim.issue(S, side, [king.id], { kind: 'go', x: safe.x, y: safe.y });

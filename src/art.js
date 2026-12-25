@@ -94,6 +94,14 @@
     box(g, 34, 30, 7, 7, '#2a1b2e'); box(g, 35, 31, 5, 5, '#d9c39a'); box(g, 36, 29, 3, 2, '#2a1b2e'); box(g, 42, 31, 6, 6, '#2a1b2e'); box(g, 43, 32, 4, 4, '#9c6a3c');
     return c;
   }
+  function towerArt(side, snow) {             // a tall wooden lookout with a brazier on top
+    const c = canvas(28, 52), g = c.getContext('2d'), t = TEAM[side]; box(g, 3, 48, 22, 4, 'rgba(30,20,40,.28)');
+    for (const [a, b] of [[6, 9], [20, 17]]) for (let y = 18; y < 50; y++) { const x = Math.round(b + (a - b) * (y - 18) / 31); box(g, x - 1, y, 4, 1, '#2a1b2e'); box(g, x, y, 2, 1, a < b ? '#b98a55' : '#7a4c2c'); }
+    for (let i = 0; i < 3; i++) { const y = 26 + i * 8, w = 4 + i; for (let k = 0; k <= w * 2; k++) box(g, 14 - w + k, y + Math.round(k / (w * 2) * 5), 1, 2, '#9c6a3c'); box(g, 13 - w, y + 6, w * 2 + 3, 2, '#2a1b2e'); }
+    box(g, 4, 13, 21, 7, '#2a1b2e'); box(g, 5, 14, 19, 5, '#9c6a3c'); box(g, 5, 14, 19, 1, '#d2a955'); for (let x = 7; x < 24; x += 4) box(g, x, 14, 1, 5, '#7a4c2c');
+    box(g, 10, 16, 9, 12, '#2a1b2e'); box(g, 11, 17, 7, 9, t.T); box(g, 11, 17, 7, 2, t.L); box(g, 13, 20, 3, 3, BASE.g); box(g, 11, 26, 2, 1, t.T); box(g, 16, 26, 2, 1, t.t);
+    box(g, 10, 9, 9, 5, '#2a1b2e'); box(g, 11, 10, 7, 3, '#8d8790'); if (snow) box(g, 4, 12, 5, 2, '#fff'), box(g, 20, 12, 5, 2, '#fff'); return c;
+  }
   function frameArt() {                       // the bare posts while it goes up
     const c = canvas(50, 40), g = c.getContext('2d'); box(g, 2, 35, 46, 4, 'rgba(30,20,40,.28)');
     for (const [x, y, h] of [[5, 16, 21], [25, 16, 21], [44, 9, 22], [26, 9, 8]]) { box(g, x, y, 4, h, '#2a1b2e'); box(g, x + 1, y + 1, 2, h - 2, '#b98a55'); }
@@ -228,5 +236,5 @@
   }
 
   root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, prepare, LAND, WATER, box,
-    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), towers: [0, 1, 2, 3].map(s => [towerArt(s, false), towerArt(s, true)]), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
 })(self);

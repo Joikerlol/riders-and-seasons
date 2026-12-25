@@ -32,10 +32,15 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 
 With equal gold, spearmen beat knights, knights beat archers and archers beat spearmen, each with a good part of the army left. `tools/balance.js` checks this.
 
+The king is a weak fighter who should stay behind his army. Resting at his castle puts him inside it, safe until it falls. Squads heal only in their own team's villages and the king only in his castle, so holding ground matters after every fight.
+
+Scout towers extend the king's ring. A squad builds one where it stands, they warn of approaching enemies, and rivals can burn them.
+
 ## Food and siege
 
 - All food comes from farmers, a unit you command like any other, except that they obey from anywhere without a rider. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
 - Each side can lead 2 teams of farmers, plus 1 for every village it holds.
+- Every soldier can damage a castle, but its archers make that costly. Trebuchets are the safe way.
 - A market is bought during the match, not given at the start, so it is a choice against raising squads. It stands at a fixed spot beside the castle, takes 15 seconds to build and can be burned. 50 gold buys 32 food, or 50 food sells for 22 gold. Each deal makes the next one about 12% worse, and prices recover over time, so it covers shortages but never replaces farmers.
 - The trebuchet is the most expensive unit, available from summer so nobody wins by a spring rush. It is slow, must stand still to set up, outranges a castle and only strikes castles.
 

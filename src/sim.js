@@ -15,20 +15,19 @@
 
   const TYPES = {
     spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 60,  food: 15, power: 1,
-              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
+              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 0.8, farmer: 1.5, trebuchet: 1.3, market: 1 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
-              vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.3, farmer: 1.3, trebuchet: 0.4, market: 0.4 } },
+              vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.2, farmer: 1.3, trebuchet: 0.4, market: 0.4 } },
     knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
-              vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.45, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
+              vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.65, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
     // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
     // from: the first season it can be built in (1 is summer), so nobody wins by a spring rush.
     trebuchet: { name: 'Trebuchet', men: 1, hp: 90, dps: 14, speed: 15, range: 150, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
     farmer: { name: 'Farmers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
-    king:   { name: 'King',     men: 1,  hp: 320, dps: 7,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
+    king:   { name: 'King',     men: 1,  hp: 180, dps: 4.5,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
   };
-  const KEEP_HP = 1400, KEEP_RANGE = 108, KEEP_DPS = 9;
-  const SHELTER = 95, SHELTERED = 0.6;        // a king this close to his keep takes 60% damage
+  const KEEP_HP = 1400, KEEP_RANGE = 108, KEEP_DPS = 8;
   // All food comes from farmers at work in a field. The season multiplies it.
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
   const EAT = 0.2;                             // per squad per second
@@ -39,6 +38,10 @@
   // worse, and prices drift back while the market rests.
   const MARKET = { cost: 120, time: 15, hp: 200, lot: 50, food: 32, gold: 22, drop: 0.88, floor: 0.4, rest: 0.006 };
   const DEALS = ['market', 'buy', 'sell'];
+  // A scout tower is built by a squad, wherever it stands. Troops near one of
+  // your towers obey at once, as if the king were there, and riders to squads
+  // beyond it start from the tower. Rivals can burn it.
+  const TOWER = { cost: 80, time: 10, hp: 160, most: 2, apart: 90 };
 
   // --------------------------------------------------------------- the maps
   // The lower half is written out; the upper half is the same thing turned
@@ -233,7 +236,7 @@
   function newMatch(opts) {
     opts = opts || {}; load(opts.map || 'duel');
     const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
-    const S = { v: 3, map, markets: KEEPS.map(() => null), t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
+    const S = { v: 4, map, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
@@ -259,7 +262,11 @@
   const squadsOf = (S, s) => S.units.filter(u => u.side === s && u.type !== 'king' && u.type !== 'farmer');   // soldiers only
   const farmersOf = (S, s) => S.units.filter(u => u.side === s && u.type === 'farmer');
   const farmCap = (S, s) => FARMS + owned(S, s);
-  const entity = (S, id) => id < 5 ? S.keeps.find(k => k.id === id && k.hp > 0) : id < 10 ? S.markets.find(m => m && m.id === id && m.hp > 0) : S.units.find(u => u.id === id);
+  const entity = (S, id) => id < 5 ? S.keeps.find(k => k.id === id && k.hp > 0) : id < 10 ? S.markets.find(m => m && m.id === id && m.hp > 0) : S.units.find(u => u.id === id) || S.towers.find(t => t.id === id && t.hp > 0);
+  const building = t => t.type === 'market' || t.type === 'tower';
+  // The places a lord's orders reach at once: around him, and around his finished towers.
+  const posts = (S, side) => [kingOf(S, side)].concat(S.towers.filter(t => t.side === side && t.built >= 1)).filter(Boolean);
+  const inReach = (S, side, u) => posts(S, side).some(p => dist(p, u) <= COMMAND);
   const menOf = u => Math.ceil(u.hp / TYPES[u.type].hp);
   const owned = (S, s) => S.villages.filter(v => v.owner === s).length;
   const teamOwns = (S, s) => S.villages.filter(v => v.owner >= 0 && !foes(v.owner, s)).length;
@@ -319,7 +326,7 @@
     const king = kingOf(S, side), p = S.sides[side];
     if (!king || S.over) return { near: 0, far: 0 };
     order = Object.assign({}, order, { stamp: ++S.n });
-    const us = ids.map(i => entity(S, i)).filter(u => u && u.side === side && u.type !== 'keep');
+    const us = ids.map(i => entity(S, i)).filter(u => u && u.side === side && TYPES[u.type]);
     if (order.kind === 'go') {
       // Give each squad its own place, so they do not all stand on one spot.
       order.slots = {};
@@ -335,7 +342,7 @@
     }
     const far = [];
     for (const u of us) {
-      if (u === king || u.type === 'farmer' || dist(u, king) <= COMMAND) obey(S, u, order);   // farmers know their work and need no rider
+      if (u === king || u.type === 'farmer' || inReach(S, side, u)) obey(S, u, order);   // farmers know their work and need no rider
       else far.push(u.id);
       for (const q of p.queue) q.ids = q.ids.filter(i => i !== u.id);
     }
@@ -350,13 +357,24 @@
     let at = king; const left = ids.map(i => entity(S, i)).filter(Boolean), stops = [];
     while (left.length) { left.sort((a, b) => dist(a, at) - dist(b, at)); at = left.shift(); stops.push(at.id); }
     if (!stops.length) return;
+    const first = entity(S, stops[0]), from = posts(S, side).sort((a, b) => dist(a, first) - dist(b, first))[0];   // he sets out from the king or the nearest tower
     p.free--; p.stat.sent++;
-    S.riders.push({ id: ++S.n, side, x: king.x, y: king.y, hp: RIDER_HP, stops, order, back: false, path: [], repath: 0, face: 1 });
-    S.events.push({ e: 'rider', side, x: king.x, y: king.y });
+    S.riders.push({ id: ++S.n, side, x: from.x, y: from.y, hp: RIDER_HP, stops, order, back: false, path: [], repath: 0, face: 1 });
+    S.events.push({ e: 'rider', side, x: from.x, y: from.y });
+  }
+  function whyTower(S, side, u) {              // what stops this squad building a tower where it stands, if anything
+    const v = tileAt(u.x, u.y), near = l => l.some(o => dist(o, u) < TOWER.apart);
+    return S.sides[side].gold < TOWER.cost ? 'gold' : S.towers.filter(t => t.side === side).length >= TOWER.most ? 'most' : v === RIVER || v === FORD || v === BRIDGE ? 'river' : near(S.towers) ? 'near' : null;
+  }
+  function raise(S, u) {
+    const no = u.type === 'farmer' || u.type === 'king' ? 'who' : whyTower(S, u.side, u);
+    if (no) { S.events.push({ e: 'tower', side: u.side, up: -1, why: no, x: u.x, y: u.y }); return; }
+    S.sides[u.side].gold -= TOWER.cost; S.towers.push({ id: ++S.n, side: u.side, type: 'tower', x: u.x, y: u.y - 14, hp: TOWER.hp, max: TOWER.hp, built: 0 });
   }
   function obey(S, u, o) {
     if (o.stamp < u.stamp) return;             // an older order that arrived late
     u.stamp = o.stamp; u.foe = 0; u.tid = 0;
+    if (o.kind === 'tower') { u.mode = 'hold'; u.gx = u.x; u.gy = u.y; u.path = []; raise(S, u); return; }
     if (o.kind === 'attack' && u.type === 'trebuchet' && o.tid >= 5) return;      // nor do trebuchets fight men
     if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.path = []; u.repath = 0; return; }
     let g;
@@ -365,7 +383,7 @@
     else {
       const k = o.kind === 'back' ? S.keeps[u.side] : kingOf(S, u.side) || S.keeps[u.side];
       const a = (u.id * 2.4) % 6.28, dir = dirOf(u.side);
-      g = o.kind === 'back' ? { x: k.x + ((u.id * 31) % 100) - 50, y: k.y + dir * (42 + (u.id % 2) * 22) } : { x: k.x + Math.cos(a) * 38, y: k.y + Math.sin(a) * 38 };
+      g = u.type === 'king' ? gate(S, u.side) : o.kind === 'back' ? { x: k.x + ((u.id * 31) % 100) - 50, y: k.y + dir * (42 + (u.id % 2) * 22) } : { x: k.x + Math.cos(a) * 38, y: k.y + Math.sin(a) * 38 };
       u.mode = 'back';
     }
     const q = nearestOpen(g.x, g.y, S.river);
@@ -403,13 +421,16 @@
       p.respawn = p.respawn.map(x => x - dt).filter(x => x > 0 || !(p.free++, true));
       while (p.free > 0 && p.queue.length) {
         const o = p.queue.shift(), king = kingOf(S, s), far = [];
-        for (const id of o.ids) { const u = entity(S, id); if (u) dist(u, king) <= COMMAND ? obey(S, u, o.order) : far.push(id); }
+        for (const id of o.ids) { const u = entity(S, id); if (u) inReach(S, s, u) ? obey(S, u, o.order) : far.push(id); }
         if (far.length) sendRider(S, s, far, o.order);
       }
     }
     if (S.t >= YEAR) yearEnd(S);
   }
   function economy(S, q, dt) {
+    for (const w of S.towers) if (w.built < 1 && S.units.some(u => u.side === w.side && u.type !== 'farmer' && dist(u, w) < 55)) {     // someone has to stay and build it
+      w.built = Math.min(1, w.built + dt / TOWER.time); if (w.built >= 1) S.events.push({ e: 'tower', side: w.side, up: 1, x: w.x, y: w.y });
+    }
     for (const m of S.markets) if (m) {
       if (m.built < 1) { m.built = Math.min(1, m.built + dt / MARKET.time); if (m.built >= 1) S.events.push({ e: 'market', side: m.side, up: 1, x: m.x, y: m.y }); }
       m.buy = Math.min(1, m.buy + MARKET.rest * dt); m.sell = Math.min(1, m.sell + MARKET.rest * dt);
@@ -426,9 +447,12 @@
       const p = S.sides[u.side], home = supplied(S, u);
       u.cold = u.type !== 'king' && u.type !== 'farmer' && q === 3 && !home;
       if (u.type !== 'king' && u.type !== 'farmer' && (p.hungry || u.cold)) u.hp -= u.max * (p.hungry ? 0.004 : 0) * dt + u.max * (u.cold ? 0.0035 : 0) * dt;
-      else if (home && !u.fight && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.014 * dt);
+      else u.heal = !u.fight && u.hp < u.max && heals(S, u);
+      if (u.heal && !(p.hungry && u.type !== 'king')) u.hp = Math.min(u.max, u.hp + u.max * 0.018 * dt);
     }
   }
+  // Squads mend only inside a village of their own team, the king only in his castle.
+  const heals = (S, u) => u.type === 'king' ? !!u.inside : S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 50);
   function supplied(S, u) {
     return S.keeps.some(k => k.hp > 0 && !foes(k.side, u.side) && dist(u, k) < 190) || S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 120);
   }
@@ -438,42 +462,49 @@
     if (at !== u.field) { u.field = at; u.work = 0; }
     if (at >= 0) { u.work = Math.min(1, u.work + dt / SET_UP); if (u.mode === 'hold') { u.gx = FIELDS[at].x; u.gy = FIELDS[at].y; } }
   }
+  // A king resting at his own castle is inside it. Nobody can touch him there
+  // while it stands, his orders still carry, and he does not fight.
+  const gate = (S, side) => ({ x: S.keeps[side].x, y: S.keeps[side].y + dirOf(side) * 36 });
   function think(S, u, dt) {
+    if (u.type === 'king') { u.inside = S.keeps[u.side].hp > 0 && u.mode === 'hold' && !u.path.length && dist(u, gate(S, u.side)) < 14; if (u.inside) { u.foe = 0; return; } }
     u.calm = Math.max(0, u.calm - dt);
     if ((u.look -= dt) > 0) return;
     u.look = 0.3;
     const d = TYPES[u.type];
     if (u.mode === 'back' || u.calm > 0) { u.foe = 0; return; }
     if (u.mode === 'attack') {
-      const t = entity(S, u.tid);
+      let t = entity(S, u.tid);
+      if (t && t.inside) { t = S.keeps[t.side]; u.tid = t.id; }       // he is behind his walls: go for the walls
       if (!t) { u.mode = 'hold'; u.tid = 0; u.gx = u.x; u.gy = u.y; u.path = []; }
-      else if (t.type === 'keep' || t.type === 'market' || dist(t, u) < d.aggro) {
-        // Deal with whoever is in the way before striking the walls.
-        const near = (t.type === 'keep' || t.type === 'market') && u.type !== 'trebuchet' ? nearestFoe(S, u, d.range + 26) : null;
+      else if (t.type === 'keep' || building(t) || dist(t, u) < d.aggro) {
+        // Sent at a building, a squad fights soldiers who bar the way, but never
+        // the king, and once it can strike the walls it does nothing else.
+        const walls = t.type === 'keep' || building(t), there = walls && dist(t, u) <= d.range + (t.type === 'keep' ? 26 : 14);
+        const near = walls && !there && u.type !== 'trebuchet' ? nearestFoe(S, u, d.range + 26, true) : null;
         u.foe = near ? near.id : t.id; return;
       }
     }
     let foe = u.type === 'trebuchet' ? null : nearestFoe(S, u, d.aggro);
     if (foe && u.mode === 'hold' && Math.hypot(foe.x - u.gx, foe.y - u.gy) > d.aggro + 45) foe = null;
     if (!foe && u.mode === 'hold') { for (const k of S.keeps) if (foes(k.side, u.side) && k.hp > 0 && dist(k, u) < (u.type === 'trebuchet' ? d.range + 26 : d.range + 60)) foe = k; }
-    if (!foe && u.mode === 'hold' && u.type !== 'trebuchet') { for (const m of S.markets) if (m && foes(m.side, u.side) && dist(m, u) < d.range + 50) foe = m; }
+    if (!foe && u.mode === 'hold' && u.type !== 'trebuchet') { for (const m of S.markets.concat(S.towers)) if (m && foes(m.side, u.side) && dist(m, u) < d.range + 50) foe = m; }
     if (u.mode === 'attack' && !foe) foe = entity(S, u.tid);
     u.foe = foe ? foe.id : 0;
   }
-  function nearestFoe(S, u, r) {
+  function nearestFoe(S, u, r, noKing) {
     let best = null, bd = r;
-    for (const v of S.units) if (foes(v.side, u.side) && v.hp > 0) { const d = dist(u, v) + (v.type === 'farmer' ? 35 : 0); if (d < bd) { bd = d; best = v; } }   // soldiers first, farmers after
+    for (const v of S.units) if (foes(v.side, u.side) && v.hp > 0 && !v.inside && !(noKing && v.type === 'king')) { const d = dist(u, v) + (v.type === 'farmer' ? 35 : 0); if (d < bd) { bd = d; best = v; } }   // soldiers first, farmers after
     return best;
   }
   function act(S, u, q, dt) {
     const d = TYPES[u.type], foe = u.foe ? entity(S, u.foe) : null;
     u.fight = 0; u.moving = false; const treb = u.type === 'trebuchet';
     if (foe && foe.hp > 0) {
-      const reach = d.range + (foe.type === 'keep' ? 26 : foe.type === 'market' ? 14 : 0), gap = dist(u, foe);
+      const reach = d.range + (foe.type === 'keep' ? 26 : building(foe) ? 14 : 0), gap = dist(u, foe);
       if (gap <= reach) {
         if (treb && u.work < 1) { u.work = Math.min(1, u.work + dt / AIM); u.face = foe.x >= u.x ? 1 : -1; return; }
         u.fight = foe.id; u.face = foe.x >= u.x ? 1 : -1;
-        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * guarded(S, foe) * dt;
+        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type === 'tower' ? 'market' : foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * dt;
         if (foe.type === 'keep') foe.hit = 1;
         return;
       }
@@ -488,7 +519,6 @@
     if (follow(S, u, d.speed, q, dt)) return;
     if (u.mode === 'go' || u.mode === 'back') { u.mode = 'hold'; u.gx = u.x; u.gy = u.y; }
   }
-  function guarded(S, u) { return u.type === 'king' && dist(u, S.keeps[u.side]) < SHELTER ? SHELTERED : 1; }
   function pace(q, x, y) {
     const v = tileAt(x, y), road = v === ROAD || v === BRIDGE;
     return (road ? (q === 1 ? 1.4 : 1.25) : 1) * (q === 3 && !road ? 0.85 : 1) * (v === FORD && q !== 3 ? 0.7 : 1);
@@ -510,7 +540,7 @@
   }
   function separate(S, dt) {
     for (let i = 0; i < S.units.length; i++) for (let j = i + 1; j < S.units.length; j++) {
-      const a = S.units[i], b = S.units[j]; if (foes(a.side, b.side) || a.type === 'farmer' || b.type === 'farmer') continue;
+      const a = S.units[i], b = S.units[j]; if (foes(a.side, b.side) || a.inside || b.inside || a.type === 'farmer' || b.type === 'farmer') continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, want = a.type === 'king' || b.type === 'king' ? 20 : 27;
       if (d >= want) continue;
       const m = (want - d) * 1.5 * dt, ux = d < 0.2 ? 1 : dx / d, uy = d < 0.2 ? 0 : dy / d;
@@ -524,9 +554,9 @@
     k.hit = Math.max(0, (k.hit || 0) - dt); k.aim = 0;
     if (k.hp <= 0) return;
     let best = null, bd = KEEP_RANGE;
-    for (const u of S.units) if (foes(u.side, k.side) && u.hp > 0) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
+    for (const u of S.units) if (foes(u.side, k.side) && u.hp > 0 && !u.inside) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
     if (best) { best.hp -= KEEP_DPS * dt; k.aim = best.id; }
-    else if (k.hp < k.max && !k.hit) k.hp = Math.min(k.max, k.hp + 2 * dt);
+    else if (k.hp < k.max && !k.hit) k.hp = Math.min(k.max, k.hp + 1 * dt);
   }
   function ride(S, r, q, dt) {
     if (r.hp <= 0) return;
@@ -575,6 +605,7 @@
       else { if (u.type !== 'farmer') S.sides[u.side].stat.lost++; S.events.push({ e: 'dead', side: u.side, type: u.type, x: u.x, y: u.y }); }
     }
     S.units = S.units.filter(u => u.hp > 0);
+    S.towers = S.towers.filter(w => w.hp > 0 || !S.events.push({ e: 'tower', side: w.side, up: 0, x: w.x, y: w.y }));
     S.markets.forEach((m, i) => { if (m && m.hp <= 0) { S.markets[i] = null; S.events.push({ e: 'market', side: i, up: 0, x: m.x, y: m.y }); } });
     for (const k of S.keeps) if (k.hp <= 0 && !S.sides[k.side].out && !fallen.some(f => f[0] === k.side)) fallen.push([k.side, 'keep', k.x, k.y]);
     for (const f of fallen) if (!S.over) fall(S, f[0], f[1], f[2], f[3]);
@@ -587,6 +618,7 @@
     if (ally < 0) return finish(S, side & 1 ? 0 : 1, why);
     S.markets[side] = null; S.keeps[side].hp = 0; S.units = S.units.filter(u => !(u.side === side && u.type === 'king'));
     for (const u of S.units) if (u.side === side) { u.side = ally; u.stamp = 0; }
+    for (const w of S.towers) if (w.side === side) w.side = ally;
     for (const v of S.villages) { if (v.owner === side) v.owner = ally; if (v.taker === side) v.taker = ally; }
     S.events.push({ e: 'fallen', side, ally, why, x, y });
   }
@@ -598,7 +630,7 @@
   }
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, KEEP_RANGE, MAPS, load,
+  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS })) Object.defineProperty(api, k, { get, enumerable: true });

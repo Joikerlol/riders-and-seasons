@@ -73,7 +73,7 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #acts button{background:var(--raise);border-radius:4px;min-height:56px;padding:5px 6px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.1);line-height:1.15;font-size:16px}
 #acts button small{display:flex;justify-content:center;align-items:center;font-size:14px;color:var(--soft);margin-top:3px}
 #acts small img{margin-right:4px}#acts small img+img,#acts small span{margin-left:8px}#acts.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#acts.five button{font-size:13px;padding:6px 1px 8px}#acts.five small{font-size:13px;margin-top:2px;line-height:1.1}
-#acts .wide{grid-column:span 2}#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
+#acts.four{grid-template-columns:repeat(4,minmax(0,1fr))}#acts.four button{font-size:15px;padding:5px 2px}#acts.four small{font-size:13px}#acts .wide{grid-column:span 2}#acts button.no{opacity:.5}#acts button:active{transform:translateY(1px)}
 #line{font-size:15px;color:var(--text);min-height:20px;text-align:center}
 @media(min-width:760px){#dock{grid-template-columns:minmax(0,1fr) 420px;align-items:center}#line{order:3;grid-column:1/-1}}
 @media(max-height:460px) and (min-width:560px){#dock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 8px}#line{display:none}#year{color:transparent}#acts button{min-height:46px}#chips button{height:46px}header{padding:2px 10px}#mini{width:calc(var(--mw,72px)*.75);height:calc(var(--mh,120px)*.75)}#shop{top:8px;right:calc(var(--mw,72px)*.75 + 16px)}#news{right:calc(var(--mw,72px)*.75 + 92px)}}
@@ -105,7 +105,7 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
   <div class="card"><h1>Riders and Seasons</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 10</small></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 11</small></div>
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -124,7 +124,7 @@ button[disabled]{opacity:.55}
   <div id="fweb" class="part" hidden><p></p><a target="_blank" rel="noopener">joikerlol.github.io/riders-and-seasons</a></div>
   <p id="fstat" aria-live="polite"></p><button class="btn main" id="go" hidden>Start the match</button><p id="fdiag"></p><button class="btn" id="fclose">Close</button></div></section>
 <section id="menu" class="over sheet" hidden><div><h2 id="mhead">Paused</h2><p id="mnote" hidden>The match goes on while this menu is open.</p>
-  <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Farmers in fields grow all your food: double in spring, half in winter. They obey from anywhere without a rider, but cannot fight, so guard them.</li><li>A market trades spare gold for food, or food for gold. It stands beside your castle and rivals can burn it.</li><li>From summer you can build a trebuchet. It outranges a castle and breaks it fast, but only while it stands still, and any troops can wreck it.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If the year runs out, whoever holds more villages wins.</li><li>In two on two, when a king dies his men and villages pass to his ally.</li></ul>
+  <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Farmers in fields grow all your food: double in spring, half in winter. They obey from anywhere without a rider, but cannot fight, so guard them.</li><li>A market trades spare gold for food, or food for gold. It stands beside your castle and rivals can burn it.</li><li>Any squad can build a scout tower where it stands. Troops near a tower obey at once, and its lookouts warn you. Rivals can burn it.</li><li>Squads heal only inside your villages. The king is safe inside his castle, and heals only there.</li><li>All soldiers can damage a castle, slowly. From summer you can build a trebuchet. It outranges a castle and breaks it fast, but only while it stands still, and any troops can wreck it.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If the year runs out, whoever holds more villages wins.</li><li>In two on two, when a king dies his men and villages pass to his ally.</li></ul>
   <div class="two"><button class="btn" id="tmusic"></button><button class="btn" id="tsound"></button></div>
   <button class="btn main" id="back">Return to the field</button><button class="btn" id="quit">Give up this match</button></div></section>
 <section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button><button class="btn" id="leave" hidden>Back to the title</button></div></section>
@@ -136,12 +136,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=10"></script>
-<script src="src/ai.js?v=10"></script>
-<script src="src/art.js?v=10"></script>
-<script src="src/music.js?v=10"></script>
-<script src="src/net.js?v=10"></script>
-<script src="src/title.js?v=10"></script>
-<script src="src/main.js?v=10"></script>
+<script src="src/sim.js?v=11"></script>
+<script src="src/ai.js?v=11"></script>
+<script src="src/art.js?v=11"></script>
+<script src="src/music.js?v=11"></script>
+<script src="src/net.js?v=11"></script>
+<script src="src/title.js?v=11"></script>
+<script src="src/main.js?v=11"></script>
 </body>
 </html>
