@@ -413,18 +413,18 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (duel) { tell({ k: 'hold', on: document.hidden }); duel.heard = performance.now(); } else if (document.hidden) pause(true);
     Music.sleep(document.hidden);
   });
-  addEventListener('pagehide', keep); addEventListener('pageshow', () => { if (link) link.wake(); });
+  addEventListener('pagehide', keep); addEventListener('pageshow', e => { if (link) link.wake(); else if (e.persisted) freshen(); });
 
   // --------------------------------------------------------- playing a friend
   // The host's browser runs the match and sends the field to the guest four
   // times a second. The guest sends orders, and guesses the motion in between.
-  const PROTO = 3, WEB = 'https://joikerlol.github.io/riders-and-seasons/';
+  const VERSION = 6, PROTO = 6, WEB = 'https://joikerlol.github.io/riders-and-seasons/';
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
     $('#friend').hidden = !yes; if (!yes) return;
     const inApp = /claude/.test(location.hostname), can = !inApp && Net.able;
     $('#fpick').hidden = !can; $('#fhost').hidden = true; $('#fweb').hidden = can; $('#fweb a').hidden = !inApp; $('#fweb a').href = WEB;
-    $('#fweb p').textContent = inApp ? 'Friend matches run on the web version of the game. Open it in Safari or Chrome:' : 'This browser cannot connect to a friend. A newer version of Safari or Chrome can.'; status('');
+    $('#fweb p').textContent = inApp ? 'Friend matches run on the web version of the game. Open it in Safari or Chrome:' : 'This browser cannot connect to a friend. A newer version of Safari or Chrome can.'; status(''); $('#fdiag').textContent = 'Version ' + VERSION;
   }
   function mark(code) { try { history.replaceState(null, '', location.pathname + location.search + (code ? '#join-' + code : '')); } catch (e) {} }   // so a reload can rejoin
   function hangUp() { $('#wait').hidden = true; if (!link && !duel) return; if (link) link.close(); link = duel = null; mark(''); }
@@ -444,6 +444,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
         else if ($('#fstat').className) status('Waiting for your friend to join.');
       }),
       open: only(() => { if (duel) { duel.heard = performance.now(); duel.away = false; if (!ME) duel.at = 0; } else if (host) duelStart(); else status('Found your friend. Starting the match.'); }),
+      info: only(t => { if (!duel) $('#fdiag').textContent = `Version ${VERSION}, ${t}`; }),
       fail: only(why => { if (duel) return; link.close(); link = null; $('#fpick').hidden = false; $('#fhost').hidden = true; status(why === 'busy' ? 'That match already has two players.' : 'You are on different versions of the game. Both reload the page, then try again.', true); }),
       data: only(m => { if (duel) { duel.heard = performance.now(); duel.away = m.k === 'hold' && !!m.on; } if (m.k === 's') { if (!host && m.s) receive(m); } else if (duel) hear(m, host); })
     };
@@ -504,7 +505,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const joinIt = () => { const c = Net.tidy($('#code').value); if (c.length < 5) return status('The code has five letters.', true); status('Looking for your friend.'); connect(false, c); };
   $('#joinit').onclick = joinIt; $('#code').onkeydown = e => { if (e.key === 'Enter') joinIt(); };
   $('#invite').onclick = () => {
-    const url = location.href.split('#')[0] + '#join-' + link.code, done = () => status('Link copied. Send it to your friend and keep this page open.');
+    const url = location.origin + location.pathname + '?v=' + VERSION + '#join-' + link.code, done = () => status('Link copied. Send it to your friend and keep this page open.');
     if (navigator.share) navigator.share({ title: 'Riders and Seasons', text: 'Play me at Riders and Seasons. Code: ' + link.code, url }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => status(url)); else status(url);
   };
@@ -526,14 +527,21 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (now - saveAt > 5000 && mode === 'play' && !duel) { saveAt = now; keep(); }
   }
   function invited() { const m = /^#join-([a-z]{5})$/i.exec(location.hash); if (m) { friendly(true); $('#code').value = m[1].toUpperCase(); } }
+  // Phones like to keep old copies of a page. If a newer version is out, load it.
+  function freshen() {
+    if (!self.fetch || /claude/.test(location.hostname)) return;
+    fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(o => {
+      if (o && +o.version > VERSION && mode === 'title' && !link && !location.search.includes('v=' + (o.version | 0))) location.replace(location.pathname + '?v=' + (o.version | 0) + location.hash);
+    }).catch(() => {});
+  }
   function boot(data) {
     const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); seg(); labels(); toTitle();
     const s = data && data.save && unpack(data.save); if (s) { begin(s); pause(true); }
-    if (!s) invited();
+    if (!s) invited(); freshen();
     addEventListener('hashchange', () => { if (mode === 'title' && !link) invited(); });
     requestAnimationFrame(frame);
   }
   const hot = self.claude && self.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ save: pack() }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
-  self.__game = { get S() { return S; }, get link() { return link; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
+  self.__game = { get S() { return S; }, get link() { return link; }, get duel() { return duel; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
 }

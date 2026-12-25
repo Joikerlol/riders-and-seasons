@@ -1,11 +1,10 @@
 // Head-to-head connection. Both browsers talk through a free public message
 // relay (MQTT over a secure WebSocket), so it works on Wi-Fi and mobile data.
-// Three relays are used: if one is down or blocked, the others carry on. The
-// last one is on port 443, which strict networks allow too.
+// Two relays are used: if one is down or blocked, the other carries on.
 // Written without a library so that older iOS browsers can run it.
 (function (root) {
   'use strict';
-  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
+  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
   const LETTERS = 'ABCDEFGHJKMNPRSTWXYZ';        // nothing that looks like another letter or a digit
   const now = () => Date.now();
   function random(n) {
@@ -41,17 +40,19 @@
         do { if (i >= buf.length) return; if (i > 4) return again(); b = buf[i++]; n += (b & 127) * m; m *= 128; } while (b & 128);
         if (n > 300000) return again(); if (buf.length < i + n) return;
         const type = buf[0] >> 4, body = buf.subarray(i, i + n); buf = buf.slice(i + n);
-        if (type === 2) { if (body[1]) return again(); ws.send(packet(0x82, [0, 1].concat(field(listen), [0]))); }
-        else if (type === 9) { if (body[2] === 128) return again(); ready = true; tries = 0; on.ready(); }
+        if (type === 2) { if (body[1]) return again(); subscribe(); }
+        else if (type === 9) { if (body[2] === 128) return again(); const first = !ready; ready = true; tries = 0; if (first) on.ready(); }
         else if (type === 3) { const at = 2 + (body[0] << 8 | body[1]); let s = ''; for (let k = at; k < body.length; k += 4096) s += String.fromCharCode.apply(null, body.subarray(k, k + 4096)); on.text(s); }
       }
     }
+    // Asking again also proves the line is alive, and renews a listener the relay may have dropped.
+    let asked = 0; function subscribe() { asked = now(); ws.send(packet(0x82, [0, 1].concat(field(listen), [0]))); }
     open();
     return {
       get ready() { return ready; }, peer: 0,
       send(topic, text) { if (!ready || !ws || ws.readyState !== 1) return false; if (ws.bufferedAmount > 60000) return false; try { ws.send(packet(0x30, field(topic).concat(bytes(text)))); return true; } catch (e) { return false; } },
-      check() { if (!ws) return; const q = now() - heard; if (q > (ready ? 14000 : 9000)) again(); else if (ready && q > 4000) try { ws.send(packet(0xC0, [])); } catch (e) {} },
-      wake() { tries = 0; if (ws && ready && now() - heard < 3000) return; again(); },
+      check() { if (!ws) return; const q = now() - heard; if (q > (ready ? 14000 : 9000)) again(); else if (ready && (q > 4000 || now() - asked > 10000) && now() - asked > 3000) try { subscribe(); } catch (e) {} },
+      wake() { tries = 0; again(); },
       close() { closed = true; clearTimeout(timer); if (ws) try { ws.close(); } catch (e) {} ws = null; ready = false; }
     };
   }
@@ -65,21 +66,21 @@
   function Link(role, code, version, on) {
     const base = 'riders-and-seasons/3/' + code + '/', to = base + (role === 'host' ? 'guest' : 'host'), listen = base + role;
     const me = role === 'host' ? 'host' : badge(code), session = random(6);
-    let friend = role === 'host' ? null : 'host', open = false, heardAt = 0, n = 0, theirs = '', last = 0, told = false, closed = false; const born = now();
+    let friend = role === 'host' ? null : 'host', open = false, heardAt = 0, n = 0, theirs = '', last = 0, told = false, closed = false, count = 0, asks = 0, woke = 0; const born = now();
     const relays = RELAYS.map((u, i) => Relay(u, listen, {
       ready() { if (!told) { told = true; on.ready(code); } if (role === 'guest' && !open) hello(); },
       text(s) { let m; try { m = clean(s); } catch (e) { return; } if (m && typeof m === 'object' && m.m && typeof m.m === 'object') take(m, relays[i]); }
     }));
     function pack(m, dst) { return JSON.stringify({ f: me, to: dst, s: session, n: ++n, m }, (k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v).replace(/[\u0080-\uffff]/g, c => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4)); }
     const everywhere = (m, dst) => { const s = pack(m, dst); let ok = false; for (const r of relays) if (r.send(to, s)) ok = true; return ok; };
-    const hello = () => everywhere({ k: 'hi', v: version }, friend || '');
+    const hello = () => ++asks && everywhere({ k: 'hi', v: version }, friend || '');
     function take(p, relay) {
       if (closed || p.to !== me && !(role === 'host' && p.to === 'host')) return;
       if (role === 'host') { if (!friend && p.m.k === 'hi') friend = p.f; if (p.f !== friend) { if (p.m.k === 'hi') everywhere({ k: 'busy' }, p.f); return; } }
       else if (p.f !== 'host') return;
       relay.peer = now();
       if (p.s !== theirs) { theirs = p.s; last = 0; }          // the other page was reloaded
-      if (!(p.n > last)) return; last = p.n; heardAt = now();  // the same message by the other relay
+      if (!(p.n > last)) return; last = p.n; heardAt = now(); count++;  // the same message by the other relay
       if (p.m.k === 'busy') { if (!open) on.fail('busy'); return; }
       if (p.m.k === 'hi') {
         if (p.m.v !== version) { hello(); return on.fail('version'); }
@@ -92,6 +93,7 @@
     const clock = setInterval(() => {
       for (const r of relays) r.check();
       if (!open) { if (role === 'guest') hello(); on.waiting(now() - born, relays.some(r => r.ready)); }
+      if (on.info) on.info(`relays ${relays.filter(r => r.ready).length} of ${relays.length}, sent ${asks}, received ${count}`);
     }, 1000);
     return {
       role, code,
@@ -101,7 +103,7 @@
       },
       get up() { return open && relays.some(r => r.ready) && now() - heardAt < 9000; },
       paths: () => relays.map(r => r.ready),     // which relays answered, for check.html
-      wake() { for (const r of relays) r.wake(); },
+      wake() { if (now() - woke < 1500) return; woke = now(); for (const r of relays) r.wake(); },   // phones drop connections when you switch apps
       close() { closed = true; clearInterval(clock); for (const r of relays) r.close(); }
     };
   }
