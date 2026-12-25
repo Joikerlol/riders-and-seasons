@@ -314,7 +314,7 @@
 
   // ----------------------------------------------------------------- orders
   // order = { kind:'go', x, y } | { kind:'attack', tid } | { kind:'back' } | { kind:'join' }
-  // Squads near the king obey at once. The rest wait for a rider.
+  // Farmers, and squads near the king, obey at once. The rest wait for a rider.
   function issue(S, side, ids, order) {
     const king = kingOf(S, side), p = S.sides[side];
     if (!king || S.over) return { near: 0, far: 0 };
@@ -335,7 +335,7 @@
     }
     const far = [];
     for (const u of us) {
-      if (u === king || dist(u, king) <= COMMAND) obey(S, u, order);
+      if (u === king || u.type === 'farmer' || dist(u, king) <= COMMAND) obey(S, u, order);   // farmers know their work and need no rider
       else far.push(u.id);
       for (const q of p.queue) q.ids = q.ids.filter(i => i !== u.id);
     }

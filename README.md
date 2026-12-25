@@ -11,7 +11,7 @@ Play it at https://joikerlol.github.io/riders-and-seasons/
 To run it yourself, open `index.html` through any web server, for example `python3 -m http.server` in this folder. There is nothing to build or install.
 
 - Tap a squad, then tap where it should go. Drag to look around and pinch to zoom.
-- Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way.
+- Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way. Farmers never need a rider.
 - Spearmen beat knights, knights beat archers, archers beat spearmen.
 - Farmers working in fields grow all your food. The season multiplies the harvest: spring 2x, summer and autumn 1x, winter 0.5x. They cannot fight.
 - A market (120 gold, one per castle) trades gold and food. Each deal worsens the price for a while, and rivals can burn it.

@@ -338,7 +338,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (S.sides[ME].out) { put($('#line'), S.over ? '' : 'Your king has fallen, but your ally fights on.'); put($('#acts'), ''); return; }
     const us = [...sel].map(i => Sim.entity(S, i)).filter(Boolean), king = Sim.kingOf(S, ME) || S.keeps[ME]; let line, h;
     if (us.length) {
-      const only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && Sim.dist(u, king) > Sim.COMMAND);
+      const only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && u.type !== 'farmer' && Sim.dist(u, king) > Sim.COMMAND);
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Farmers, ', only.type === 'farmer' ? (only.work >= 1 ? 'Farmers at work, ' : 'Farmers, ') : 'Farmers, ') : us.length + ' squads';
       line = only === king ? 'The king: tap where he should ride. Keep him safe.' : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(u => Sim.dist(u, king))) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once`;
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">Fall back<small>To the keep</small></button><button data-a="none">Cancel<small>Deselect</small></button>`;
@@ -480,7 +480,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 9, PROTO = 9, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 10, PROTO = 10, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
