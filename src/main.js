@@ -1,13 +1,15 @@
 // Drawing, touch controls and the panels around the field.
 {
   'use strict';
-  const { Sim, AI, Art, Music, Title } = self, { T, W, H, TYPES } = Sim, { box, BASE, TEAM } = Art;
+  const { Sim, AI, Art, Music, Net, Title } = self, { T, W, H, TYPES } = Sim, { box, BASE, TEAM } = Art;
   const $ = s => document.querySelector(s), WW = W * T, WH = H * T, DARK = '#2a1b2e';
   const stage = $('#stage'), view = $('#view'), g = view.getContext('2d'), mini = $('#mini'), mg = mini.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   let S = null, mode = 'title', sel = new Set(), level = 1, dirty = true, clock = 0;
+  let ME = 0;                                         // 0 plays blue from the south, 1 plays red from the north
+  let link = null, duel = null;                       // the connection to a friend, and the match played over it
   const cam = { x: WW / 2, y: WH * 0.8, s: 0, to: null }, tips = { on: true, i: 0, at: 0, orders: 0, king: false };
   const store = { get(k) { try { return localStorage.getItem('rs-' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('rs-' + k) : localStorage.setItem('rs-' + k, v); } catch (e) {} } };
 
@@ -23,8 +25,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     bars: ['.ww..ww.', '.ww..ww.', '.ww..ww.', '.ww..ww.', '.ww..ww.', '.ww..ww.', '.ww..ww.', '.ww..ww.']
   };
   const icon = {}; for (const k in ICON) { icon[k] = Art.canvas(8, 8); Art.paint(icon[k], ICON[k], Object.assign({}, BASE, TEAM[0]), 0, 0); }
+  const flags = TEAM.map(t => { const c = Art.canvas(8, 8); Art.paint(c, ICON.flag, Object.assign({}, BASE, t), 0, 0); return c; });
   const src = {}, img = (k, s) => `<img alt="" width="${s || 20}" height="${s || 20}" style="image-rendering:pixelated" src="${src[k] || (src[k] = icon[k].toDataURL())}">`;
-  const face = {}; for (const k of ['king', 'spear', 'archer', 'knight']) { const c = Art.sprites[0][k][0][0]; face[k] = `<img alt="" style="image-rendering:pixelated;margin-bottom:6px" width="${c.width * 2}" height="${c.height * 2}" src="${c.toDataURL()}">`; }
+  const face = [{}, {}]; for (const s of [0, 1]) for (const k of ['king', 'spear', 'archer', 'knight']) { const c = Art.sprites[s][k][0][0]; face[s][k] = `<img alt="" style="image-rendering:pixelated;margin-bottom:6px" width="${c.width * 2}" height="${c.height * 2}" src="${c.toDataURL()}">`; }
 
   // --------------------------------------------------------------- camera
   let dpr = 1, seenW = 0, seenH = 0, vw = 0, vh = 0;                        // view size in map pixels
@@ -89,8 +92,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function pending() {                                // squads still waiting for an order
     if (pendingCache.t === clock) return pendingCache.m;
     const m = new Map();
-    for (const r of S.riders) if (!r.side && !r.back) for (const id of r.stops) m.set(id, r.order);
-    for (const q of S.sides[0].queue) for (const id of q.ids) m.set(id, q.order);
+    for (const r of S.riders) if (r.side === ME && !r.back) for (const id of r.stops) m.set(id, r.order);
+    for (const q of S.sides[ME].queue) for (const id of q.ids) m.set(id, q.order);
     pendingCache.t = clock; return pendingCache.m = m;
   }
   function dots(x0, y0, x1, y1, col, off, gap) {
@@ -98,7 +101,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (let i = gap - off % gap; i < d; i += gap) g.fillRect(x0 + (x1 - x0) * i / d | 0, y0 + (y1 - y0) * i / d | 0, 2, 2);
   }
   function route(from, path, col, gap, moving) { let p = from; for (const q of path) { dots(p.x, p.y, q.x, q.y, col, moving ? clock * 18 : 0, gap); p = q; } return p; }
-  const goalOf = (o, id) => o.kind === 'go' ? o.slots && o.slots[id] || o : o.kind === 'attack' ? Sim.entity(S, o.tid) : o.kind === 'back' ? S.keeps[0] : Sim.kingOf(S, 0);
+  const goalOf = (o, id) => o.kind === 'go' ? o.slots && o.slots[id] || o : o.kind === 'attack' ? Sim.entity(S, o.tid) : o.kind === 'back' ? S.keeps[ME] : Sim.kingOf(S, ME);
 
   function draw(dt) {
     const q = Sim.seasonAt(S.t), key = Math.min(q, 3) + S.river;
@@ -122,18 +125,18 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const k = (S.t - Sim.THAW + 30) / 30; g.fillStyle = '#2d6ba2';
       for (let i = 0; i < 260 * k; i++) { const x = Sim.hash(i, 15) * WW; if (x > 270 && x < 306) continue; const y = (Sim.riverY(x / T - 0.5) + 0.5 + (Sim.hash(i, 18) - 0.5) * 3) * T; g.fillRect(x | 0, y | 0, 4 + i % 7, 1 + i % 2); }
     }
-    const king = Sim.kingOf(S, 0), picked = sel.size > 0;
+    const king = Sim.kingOf(S, ME), picked = sel.size > 0;
     if (king) {                                       // the ring in which orders are instant
       const a0 = calm ? 0 : clock * 0.03;
       ring(king.x, king.y, Sim.COMMAND, onSnow ? '#274a9c' : '#fff6cf', picked ? 1 : 0.7, picked ? 3 : 2, a0, 10);
     }
     for (const v of S.villages) ring(v.x, v.y, 44, v.owner < 0 ? '#e9e2d6' : TEAM[v.owner].T, 0.75, 2, 0, 6);
-    for (const id of sel) { const u = Sim.entity(S, id); if (u && u.path.length) { const e = route(u, u.path, '#fff', 7); g.drawImage(icon.flag, e.x - 2 | 0, e.y - 8 | 0); } }
-    for (const r of S.riders) if (!r.side && !r.back) {
+    for (const id of sel) { const u = Sim.entity(S, id); if (u && u.path.length) { const e = route(u, u.path, '#fff', 7); g.drawImage(flags[ME], e.x - 2 | 0, e.y - 8 | 0); } }
+    for (const r of S.riders) if (r.side === ME && !r.back) {
       let p = route(r, r.path, BASE.g, 6, true);
       for (const id of r.stops.slice(1)) { const u = Sim.entity(S, id); if (u) { dots(p.x, p.y, u.x, u.y, BASE.g, 0, 8); p = u; } }
     }
-    for (const [id, o] of pending()) { const e = goalOf(o, id), u = Sim.entity(S, id); if (e && u) { dots(u.x, u.y, e.x, e.y, 'rgba(255,255,255,.6)', 0, 9); g.drawImage(icon.flag, e.x - 2 | 0, e.y - 8 | 0); } }
+    for (const [id, o] of pending()) { const e = goalOf(o, id), u = Sim.entity(S, id); if (e && u) { dots(u.x, u.y, e.x, e.y, 'rgba(255,255,255,.6)', 0, 9); g.drawImage(flags[ME], e.x - 2 | 0, e.y - 8 | 0); } }
     for (const f of fallen) { if (!sees(f.x, f.y, 10)) continue; g.globalAlpha = Math.min(1, f.t / 3); const t = TEAM[f.side], w = f.horse ? 13 : 8; box(g, f.x - w / 2 | 0, f.y - 2 | 0, w, 4, DARK); box(g, (f.x - w / 2 | 0) + 1, f.y - 1 | 0, w - 2, 2, f.horse ? '#6b5a58' : t.t); box(g, (f.x + w / 2 | 0) - 2, f.y - 1 | 0, 2, 2, BASE.s); g.globalAlpha = 1; }
 
     // Everything that stands upright, back to front.
@@ -157,7 +160,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const u of S.units) if (sees(u.x, u.y, 40)) {
       const y = u.y - (u.type === 'king' ? 27 : u.type === 'knight' ? 31 : 28);
       if (u.type !== 'king' || u.hp < u.max) meter(u.x - 11, y, 22, u.hp / u.max, u.side);
-      const mark = !u.side && pending().has(u.id) ? 'scroll' : u.cold || S.sides[u.side].hungry && u.type !== 'king' ? 'cold' : null;
+      const mark = u.side === ME && pending().has(u.id) ? 'scroll' : u.cold || S.sides[u.side].hungry && u.type !== 'king' ? 'cold' : null;
       if (mark) { const b = Math.sin(clock * 5) > 0 ? 1 : 0; if (mark === 'cold') box(g, u.x - 5 | 0, y - 11 + b | 0, 9, 9, '#3d5f9c'); g.drawImage(icon[mark], u.x - 4 | 0, y - 10 + b | 0); }
     }
     g.fillStyle = DARK;
@@ -246,16 +249,16 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
 
   const pick = (list, p, r) => { let b = null, bd = r; for (const u of list) { const d = Math.hypot(u.x - p.x, u.y - 6 - p.y); if (d < bd) { bd = d; b = u; } } return b; };
   function tapped(p) {
-    const r = Math.max(22, 26 * dpr / cam.s), own = pick(S.units.filter(u => !u.side), p, r), foe = pick(S.units.filter(u => u.side), p, r);
+    const r = Math.max(22, 26 * dpr / cam.s), own = pick(S.units.filter(u => u.side === ME), p, r), foe = pick(S.units.filter(u => u.side !== ME), p, r);
     const inKeep = k => Math.abs(p.x - k.x) < 36 && p.y > k.y - 60 && p.y < k.y + 16;
     if (sel.size) {
       if (foe && !(own && Math.hypot(own.x - p.x, own.y - p.y) < Math.hypot(foe.x - p.x, foe.y - p.y))) return order({ kind: 'attack', tid: foe.id }, foe);
-      if (inKeep(S.keeps[1])) return order({ kind: 'attack', tid: S.keeps[1].id }, S.keeps[1]);
-      if (!own && inKeep(S.keeps[0])) return order({ kind: 'back' }, S.keeps[0]);
+      const theirs = S.keeps[1 - ME]; if (inKeep(theirs)) return order({ kind: 'attack', tid: theirs.id }, theirs);
+      if (!own && inKeep(S.keeps[ME])) return order({ kind: 'back' }, S.keeps[ME]);
     }
     const now = performance.now();
     if (own) {
-      if (own.type !== 'king' && lastTap.id === own.id && now - lastTap.t < 380) { sel = new Set(Sim.squadsOf(S, 0).filter(u => Sim.dist(u, own) < 115).map(u => u.id)); }
+      if (own.type !== 'king' && lastTap.id === own.id && now - lastTap.t < 380) { sel = new Set(Sim.squadsOf(S, ME).filter(u => Sim.dist(u, own) < 115).map(u => u.id)); }
       else if (sel.size === 1 && sel.has(own.id)) sel.clear(); else sel = new Set([own.id]);
       lastTap = { id: own.id, t: now }; dirty = true; Music.play('pick'); return;
     }
@@ -264,8 +267,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     order({ kind: 'go', x: v ? v.x : clamp(p.x, 20, WW - 20), y: v ? v.y + 8 : clamp(p.y, 20, WH - 20) }, v || p);
   }
   function order(o, at) {
-    const ids = [...sel], r = Sim.issue(S, 0, ids, o); if (!r.near && !r.far) return;
-    const king = Sim.kingOf(S, 0);
+    const king = Sim.kingOf(S, ME), ids = [...sel]; if (!king) return;
+    if (duel && ME && !tell({ k: 'o', ids, o })) return say('Waiting for the connection. The order was not sent.', 'bad');
+    const r = Sim.issue(S, ME, ids, o); if (!r.near && !r.far) return;
     if (at) pings.push({ x: at.x, y: at.y, t: 0.6, c: o.kind === 'attack' ? '#ff8a72' : '#fff' });
     if (r.queued) say('No rider is free. The order waits for the next one.', '', king); else if (r.far) Music.play('rider');
     Music.play('order'); if (ids.some(i => i !== king.id)) tips.orders++; else tips.king = true;
@@ -283,31 +287,31 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const sign = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
   const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
   function hud() {
-    const p = S.sides[0], i = Sim.income(S, 0), t = S.t, q = Sim.seasonAt(t);
+    const p = S.sides[ME], i = Sim.income(S, ME), t = S.t, q = Sim.seasonAt(t);
     put($('#gold'), img('coin') + (p.gold | 0)); put($('#food'), img('food') + (p.food | 0) + `<small class="${i.food < 0 ? 'bad' : ''}">${sign(i.food)}</small>`);
-    put($('#horses'), img('horse') + `${p.free}<small>/${Sim.RIDERS}</small>`);
+    put($('#horses'), img('horse') + `${p.free | 0}<small>/${Sim.RIDERS}</small>`);
     $('#hand').style.left = $('#past').style.width = t / Sim.YEAR * 100 + '%';
     const [txt, at] = q === 0 ? ['River in flood, bridge only. Fords open in', Sim.SEASON] : q === 1 ? ['Roads are fast, fords are open. Harvest in', Sim.SEASON * 2] : q === 2 ? ['Harvest time, fill your stores. Winter in', Sim.SEASON * 3]
       : t < Sim.FREEZE ? ['The river freezes in', Sim.FREEZE] : t < Sim.THAW ? ['Frozen river, cross anywhere. Ice breaks in', Sim.THAW] : ['Most villages wins. The year ends in', Sim.YEAR];
     put($('#when'), `${txt} <b>${mmss(at - t)}</b>`); $('#when').className = q === 3 && at - t < 45 ? 'warn' : '';
-    const us = [Sim.kingOf(S, 0), ...Sim.squadsOf(S, 0)].filter(Boolean), wait = pending();
+    const us = [Sim.kingOf(S, ME), ...Sim.squadsOf(S, ME)].filter(Boolean), wait = pending();
     const key = us.map(u => u.id + (sel.has(u.id) ? 's' : '')).join();
     if (dirty || $('#chips')._k !== key) {
       $('#chips')._k = key;
-      $('#chips').innerHTML = us.map(u => `<button data-id="${u.id}" class="${sel.has(u.id) ? 'on' : ''}" aria-label="${TYPES[u.type].name}">${face[u.type]}<span class="mark"></span><span class="bar"><i></i></span></button>`).join('') + (us.length > 2 ? '<button data-id="all">All</button>' : '');
+      $('#chips').innerHTML = us.map(u => `<button data-id="${u.id | 0}" class="${sel.has(u.id) ? 'on' : ''}" aria-label="${TYPES[u.type].name}">${face[ME][u.type]}<span class="mark"></span><span class="bar"><i></i></span></button>`).join('') + (us.length > 2 ? '<button data-id="all">All</button>' : '');
     }
     us.forEach((u, n) => { const b = $('#chips').children[n]; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.cold ? img('cold', 16) : ''); });
     acts(p); dirty = false; tip();
   }
   function acts(p) {
-    const us = [...sel].map(i => Sim.entity(S, i)).filter(Boolean), king = Sim.kingOf(S, 0); let line, h;
+    const us = [...sel].map(i => Sim.entity(S, i)).filter(Boolean), king = Sim.kingOf(S, ME) || S.keeps[ME]; let line, h;
     if (us.length) {
       const only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && Sim.dist(u, king) > Sim.COMMAND);
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`) : us.length + ' squads';
       line = only === king ? 'The king: tap where he should ride. Keep him safe.' : far.length ? `${name}: a rider needs about ${Math.max(1, Math.round((Math.min(...far.map(u => Sim.dist(u, king))) * 1.1 - 30) / Sim.RIDER_SPEED))} s to reach them` : `${name}: close to the king, will obey at once`;
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">Fall back<small>To the keep</small></button><button data-a="none">Cancel<small>Deselect</small></button>`;
     } else {
-      const n = Sim.squadsOf(S, 0).length, cap = Sim.capOf(S, 0);
+      const n = Sim.squadsOf(S, ME).length, cap = Sim.capOf(S, ME);
       line = n >= cap ? `${n} of ${cap} squads. Take villages to lead more.` : `Raise a squad at your keep (${n} of ${cap})`;
       h = ['spear', 'archer', 'knight'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${p.gold < d.cost || p.food < d.food || n >= cap ? 'no' : ''}">${d.name}<small>${img('coin', 16)}${d.cost}<span>${img('food', 16)}</span>${d.food}</small></button>`; }).join('');
     }
@@ -315,30 +319,31 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   }
   $('#chips').onclick = e => {
     const b = e.target.closest('button'); if (!b || mode !== 'play') return; const id = b.dataset.id;
-    if (id === 'all') { const all = Sim.squadsOf(S, 0).map(u => u.id); sel = sel.size === all.length ? new Set() : new Set(all); }
+    if (id === 'all') { const all = Sim.squadsOf(S, ME).map(u => u.id); sel = sel.size === all.length ? new Set() : new Set(all); }
     else { const n = +id, u = Sim.entity(S, n), king = u.type === 'king'; if (sel.has(n)) sel.delete(n); else { for (const i of [...sel]) if (king || Sim.entity(S, i).type === 'king') sel.delete(i); sel.add(n); if (!near(u)) go(u); } }
     dirty = true; Music.play('pick'); hud();
   };
   $('#acts').onclick = e => {
     const b = e.target.closest('button'); if (!b || mode !== 'play') return;
     if (b.dataset.t) {
-      const r = Sim.train(S, 0, b.dataset.t);
-      if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say('Not enough food to raise a squad.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else Music.play('train');
-    } else if (b.dataset.a === 'none') { sel.clear(); dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, 0)); else order({ kind: b.dataset.a }, null);
+      const guest = duel && ME, r = guest ? Sim.whyNot(S, ME, b.dataset.t) || (tell({ k: 't', t: b.dataset.t }) ? null : 'link') : Sim.train(S, ME, b.dataset.t);
+      if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say('Not enough food to raise a squad.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else Music.play('train');
+    } else if (b.dataset.a === 'none') { sel.clear(); dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else order({ kind: b.dataset.a }, null);
     hud();
   };
 
   const TIPS = [
-    ['Tap a squad of spearmen, then tap the village of Oakham to the north-east. Holding it brings food and gold.', () => tips.orders > 0],
-    ['Raise another squad below. Every village you hold lets you lead one more.', () => S.sides[0].stat.trained > 0],
-    ['Inside the king’s ring, troops obey at once. Send an order to a squad outside it and watch your rider go.', () => S.sides[0].stat.sent > 0],
+    [() => `Tap a squad of spearmen, then tap the village of ${ME ? 'Westerly to the south-west' : 'Oakham to the north-east'}. Holding it brings food and gold.`, () => tips.orders > 0],
+    ['Raise another squad below. Every village you hold lets you lead one more.', () => S.sides[ME].stat.trained > 0],
+    ['Inside the king’s ring, troops obey at once. Send an order to a squad outside it and watch your rider go.', () => S.sides[ME].stat.sent > 0],
     ['Tap the king, then the ground, to move him up. A shorter ride means faster orders, but if he falls you lose.', () => tips.king],
     ['Now take the villages, watch the year bar, and be off the river before the ice breaks.', () => clock - tips.at > 14]
   ];
   function tip() {
     const el = $('#tip'); if (!tips.on || tips.i >= TIPS.length || S.over) { el.hidden = true; return; }
     while (tips.i < TIPS.length && TIPS[tips.i][1]()) { tips.i++; tips.at = clock; if (tips.i >= TIPS.length) { tips.on = false; store.set('tips', 'done'); el.hidden = true; return; } }
-    el.hidden = false; if (el.firstChild.textContent !== TIPS[tips.i][0]) el.firstChild.textContent = TIPS[tips.i][0];
+    const text = TIPS[tips.i][0], t = typeof text === 'function' ? text() : text;
+    el.hidden = false; if (el.firstChild.textContent !== t) el.firstChild.textContent = t;
   }
   $('#tip button').onclick = () => { tips.on = false; store.set('tips', 'done'); $('#tip').hidden = true; };
 
@@ -346,12 +351,12 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   let warned = {}, alarmAt = -99;
   function news() {
     for (const e of S.events) {
-      const mine = e.side === 0, vis = () => near(e);
+      const mine = e.side === ME, vis = () => near(e);
       if (e.e === 'season') { Music.season(e.q); Music.play('season'); banner(Sim.SEASONS[e.q], ['', 'The fords are open and the roads are fast', 'The harvest begins. Villages now give the most food', 'No more food will grow, and the river will soon freeze'][e.q]); }
       else if (e.e === 'river' && e.river === 'ice') { Music.play('crack'); banner('The river is frozen', 'Armies can cross anywhere'); }
       else if (e.e === 'river' && e.river === 'flood') { Music.play('crack'); banner('The ice breaks', 'Only the bridge is left. Most villages wins'); }
       else if (e.e === 'drown') { for (let i = 0; i < 12; i++) puffs.push({ x: e.x + (Math.random() - 0.5) * 34, y: e.y + (Math.random() - 0.5) * 24, t: 0.5 + Math.random() * 0.6, c: '#dff2f9' }); if (mine) say('Men lost under the ice.', 'bad', e); }
-      else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.`, 'good', v); Music.play('village'); } else if (e.old === 0) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } }
+      else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.`, 'good', v); Music.play('village'); } else if (e.old === ME) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } }
       else if (e.e === 'riderLost') { const u = mine && e.ids.length && Sim.entity(S, e.ids[0]); if (mine) { say(u ? `Rider cut down. Your ${TYPES[u.type].name.toLowerCase()} never got the order.` : 'Rider cut down on his way back.', 'bad', e); Music.play('lost'); } else { say('You cut down an enemy rider.', 'good', e); Music.play('cut'); } fallen.push({ x: e.x, y: e.y, side: e.side, horse: true, t: 9 }); }
       else if (e.e === 'deliver' && mine) { pings.push({ x: e.x, y: e.y, t: 0.6, c: BASE.G }); Music.play('deliver'); }
       else if (e.e === 'hungry' && mine) { say('Your stores are empty. Men are starving.', 'bad'); Music.play('alarm'); }
@@ -364,61 +369,170 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     once('ice', Sim.THAW - 30, () => { say('The ice breaks in 30 seconds. Get off the river!', 'bad'); Music.play('alarm'); });
     once('ice2', Sim.THAW - 10, () => { say('10 seconds until the ice breaks!', 'bad'); Music.play('alarm'); });
     if (S.t - alarmAt > 22) {
-      const at = S.keeps[0].hit ? S.keeps[0] : S.villages.find(v => v.owner === 0 && v.taker === 1 && v.take > 0.05), k = Sim.kingOf(S, 0);
+      const at = S.keeps[ME].hit ? S.keeps[ME] : S.villages.find(v => v.owner === ME && v.taker === 1 - ME && v.take > 0.05), k = Sim.kingOf(S, ME);
       if (k && k.hp < k.max * 0.45 && !k._w) { alarmAt = S.t; say('Your king is badly hurt!', 'bad', k); Music.play('alarm'); }
       else if (at) { alarmAt = S.t; say(at.name ? `${at.name} is under attack.` : 'Your keep is under attack!', 'bad', at); Music.play('alarm'); }
     }
   }
   function finish(e) {
-    const won = e.winner === 0, a = S.sides[0].stat, b = S.sides[1].stat; mode = 'look'; sel.clear(); store.set('save', null); $('#tip').hidden = true;
+    const won = e.winner === ME, a = S.sides[ME].stat, b = S.sides[1 - ME].stat; mode = 'look'; sel.clear(); if (!duel) store.set('save', null); $('#menu').hidden = true; $('#tip').hidden = true;
     Music.play(won ? 'win' : 'lose');
-    const why = { king: won ? 'The rival king is dead.' : 'Your king has fallen.', keep: won ? 'The rival keep lies in ruins.' : 'Your keep lies in ruins.', villages: won ? 'The year is over and more villages fly your flag.' : 'The year is over and the rival holds more villages.', army: won ? 'Villages were even at the year’s end, but your army is stronger.' : 'Villages were even at the year’s end, but the rival’s army is stronger.' }[e.why];
+    const why = { king: won ? 'The rival king is dead.' : 'Your king has fallen.', keep: won ? 'The rival keep lies in ruins.' : 'Your keep lies in ruins.', villages: won ? 'The year is over and more villages fly your flag.' : 'The year is over and the rival holds more villages.', army: won ? 'Villages were even at the year’s end, but your army is stronger.' : 'Villages were even at the year’s end, but the rival’s army is stronger.', left: won ? 'Your friend has left the field.' : 'You left the field.' }[e.why];
     const n = $('#end'); n.querySelector('h2').textContent = won ? 'Victory' : 'Defeat'; n.querySelector('p').textContent = why;
     const row = (k, x, y) => `<dt>${k}</dt><dd>${x}</dd><dd>${y}</dd>`;
-    n.querySelector('dl').innerHTML = row('', 'You', 'Rival') + row('Villages held', Sim.owned(S, 0), Sim.owned(S, 1)) + row('Squads raised', a.trained, b.trained) + row('Squads lost', a.lost, b.lost) + row('Riders sent', a.sent, b.sent) + row('Riders cut down', a.ridersLost, b.ridersLost) + row('Time', mmss(S.t), '');
+    n.querySelector('dl').innerHTML = row('', 'You', 'Rival') + row('Villages held', Sim.owned(S, ME), Sim.owned(S, 1 - ME)) + row('Squads raised', a.trained, b.trained) + row('Squads lost', a.lost, b.lost) + row('Riders sent', a.sent, b.sent) + row('Riders cut down', a.ridersLost, b.ridersLost) + row('Time', mmss(S.t), '');
     setTimeout(() => { if (mode === 'look') n.hidden = false; }, 1600);
+    $('#again').textContent = duel ? 'Play your friend again' : 'Play another year'; $('#again').disabled = false; $('#leave').hidden = !duel;
   }
 
   // ----------------------------------------------------------------- flow
-  function begin(state) {
+  function begin(state, fresh) {
+    if (!duel) ME = 0;
     S = state || Sim.newMatch({ level }); mode = 'play'; sel.clear(); men = new Map(); fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; alarmAt = S.t; dirty = true;
-    Object.assign(tips, { on: store.get('tips') !== 'done' && !state, i: 0, at: clock, orders: 0, king: false });
-    for (const k of ['#title', '#menu', '#end']) $(k).hidden = true; $('#news').innerHTML = '';
-    cam.s = 0; size(); const k = Sim.kingOf(S, 0); cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
-    if (!state) banner('Spring', 'The river is in flood. Only the bridge crosses it'); hud(); size();
+    Object.assign(tips, { on: store.get('tips') !== 'done' && (!state || !!fresh), i: 0, at: clock, orders: 0, king: false });
+    for (const k of ['#title', '#menu', '#end', '#friend']) $(k).hidden = true; $('#mhead').textContent = duel ? 'Menu' : 'Paused'; $('#mnote').hidden = !duel; $('#news').innerHTML = '';
+    cam.s = 0; size(); const k = Sim.kingOf(S, ME); cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) + (ME ? 20 : 0) : ME ? 30 : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
+    if (!state || fresh) banner(duel ? (ME ? 'You are red' : 'You are blue') : 'Spring', 'The river is in flood. Only the bridge crosses it'); hud(); size();
   }
-  const pack = () => S && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
+  const pack = () => S && !duel && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 1 && !o.over ? o : null; } catch (e) { return null; } }
   function pause(yes) { if (yes && mode === 'play') { mode = 'menu'; $('#menu').hidden = false; keep(); } else if (!yes && mode === 'menu') { mode = 'play'; $('#menu').hidden = true; Music.start(); } }
   function keep() { const s = pack(); if (s) store.set('save', s); }
-  function toTitle() { mode = 'title'; S = null; for (const k of ['#menu', '#end']) $(k).hidden = true; $('#title').hidden = false; $('#resume').hidden = !unpack(store.get('save')); }
+  function toTitle() { hangUp(); mode = 'title'; S = null; ME = 0; for (const k of ['#menu', '#end', '#friend']) $(k).hidden = true; $('#title').hidden = false; $('#resume').hidden = !unpack(store.get('save')); }
   const seg = () => [...$('#level').children].forEach((b, i) => b.setAttribute('aria-pressed', i === level));
   [...$('#level').children].forEach((b, i) => b.onclick = () => { level = i; store.set('level', i); seg(); });
   $('#start').onclick = () => { store.set('save', null); begin(); };
   $('#resume').onclick = () => { const s = unpack(store.get('save')); s ? begin(s) : toTitle(); };
   $('#pause').innerHTML = img('bars', 24); $('#pause').onclick = () => mode === 'look' ? $('#end').hidden = false : pause(true); $('#back').onclick = () => pause(false);
-  $('#quit').onclick = () => { store.set('save', null); toTitle(); }; $('#again').onclick = toTitle; $('#look').onclick = () => { $('#end').hidden = true; };
+  $('#quit').onclick = () => { if (duel) { tell({ k: 'quit' }); const l = link; link = null; setTimeout(() => l && l.close(), 400); } else store.set('save', null); toTitle(); };
+  $('#again').onclick = () => duel ? again() : toTitle(); $('#leave').onclick = () => $('#quit').onclick(); $('#look').onclick = () => { $('#end').hidden = true; };
   const labels = () => { $('#tmusic').textContent = 'Music ' + (Music.on.music ? 'on' : 'off'); $('#tsound').textContent = 'Sounds ' + (Music.on.sound ? 'on' : 'off'); };
   for (const k of ['music', 'sound']) { if (store.get(k) === '0') Music.set(k, false); $('#t' + k).onclick = () => { Music.set(k, !Music.on[k]); store.set(k, Music.on[k] ? '1' : '0'); labels(); }; }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); Music.sleep(true); } else Music.sleep(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (duel) { tell({ k: 'hold', on: document.hidden }); duel.heard = performance.now(); } else if (document.hidden) pause(true);
+    Music.sleep(document.hidden);
+  });
   addEventListener('pagehide', keep);
+
+  // --------------------------------------------------------- playing a friend
+  // The host's browser runs the match and sends the field to the guest four
+  // times a second. The guest sends orders, and guesses the motion in between.
+  const PROTO = 1, WEB = 'https://joikerlol.github.io/riders-and-seasons/';
+  const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
+  function friendly(yes) {
+    $('#friend').hidden = !yes; if (!yes) return;
+    const inApp = /claude/.test(location.hostname), can = !inApp && Net.able;
+    $('#fpick').hidden = !can; $('#fhost').hidden = true; $('#fweb').hidden = can; $('#fweb a').hidden = !inApp; $('#fweb a').href = WEB;
+    $('#fweb p').textContent = inApp ? 'Friend matches run on the web version of the game. Open it in Safari or Chrome:' : 'This browser cannot connect to a friend. A newer version of Safari or Chrome can.'; status('');
+  }
+  function mark(code) { try { history.replaceState(null, '', location.pathname + location.search + (code ? '#join-' + code : '')); } catch (e) {} }   // so a reload can rejoin
+  function hangUp() { $('#wait').hidden = true; if (!link && !duel) return; if (link) link.close(); link = duel = null; mark(''); }
+  function tell(m) {
+    if (!link || !link.up) return false;
+    if (m.k === 'o' || m.k === 't') { m.n = duel.seq + 1; if (!link.send(m)) return false; duel.seq++; duel.sentAt = performance.now(); return true; }
+    return link.send(m);
+  }
+  const WHY = { server: 'Could not reach the connection service. Check your internet and try again.', nobody: 'No match is waiting with that code. Check the letters with your friend.', busy: 'That match already has two players.',
+    taken: 'That code is in use. Try again.', blocked: 'Could not connect the two devices. Try with both on Wi-Fi, or both on mobile data.' };
+  function connect(host, code) {
+    if (link) link.close(); let greeted = false; Music.start();
+    const me = link = host ? Net.host(on()) : Net.join(code, on());
+    function on() {
+      const mine = f => (...a) => { if (!me || link === me) f(...a); };
+      return {
+        ready: mine(c => { if (duel) return; $('#fpick').hidden = true; $('#fhost').hidden = false; $('#fcode').textContent = c; status('Waiting for your friend to join. Keep this page open.'); }),
+        open: mine(() => { link.send({ k: 'hi', v: PROTO }); if (duel) { duel.heard = performance.now(); duel.away = false; if (!ME) duel.at = 0; } else status('Connected. Starting the match.'); }),
+        lost: mine(() => { if (duel && duel.gone) return; if (!duel) status('The connection dropped. Trying again.'); if (!host) setTimeout(mine(() => link.redial()), 1500); }),
+        fail: mine(why => { if (duel) { if (duel.gone) return; if (!host && why !== 'busy') setTimeout(mine(() => link.redial()), 3000); return; } link.close(); link = null; $('#fpick').hidden = false; $('#fhost').hidden = true; status(WHY[why] || WHY.server, true); }),
+        data: mine(m => {
+          if (duel) duel.heard = performance.now();
+          if (m.k === 'hi') {
+            if (m.v !== PROTO) { link.close(); link = null; if (duel) toTitle(); friendly(true); return status('You are on different versions of the game. Both reload the page, then try again.', true); }
+            if (host && !greeted) { greeted = true; duelStart(); }
+          } else if (m.k === 's' && !host && m.s) receive(m); else if (duel) hear(m, host);
+        })
+      };
+    }
+  }
+  function duelStart() { const n = duel ? duel.no + 1 : 1; ME = 0; duel = { no: n, seq: 0, ack: 0, heard: performance.now(), at: 0, out: [], away: false }; begin(Sim.newMatch({ versus: true }), true); }
+  function receive(m) {
+    const now = performance.now();
+    if (!duel || duel.no !== m.m) { ME = 1; mark(link.code); duel = { no: m.m, seq: 0, ack: 0, heard: now, inbox: [], away: false }; m.s.events = []; begin(m.s, true); }
+    if (Array.isArray(m.e)) duel.inbox.push(...m.e);
+    if (m.a < duel.seq && now - duel.sentAt < 1500) return;      // sent before our last order arrived
+    m.s.events = []; S = m.s; duel.stop = false;
+  }
+  function guess() {                                  // the guest's own step, until the host's next word
+    if (duel.stop) return; const before = S.units; Sim.step(S); S.events.length = 0;
+    if (S.over) { S.over = null; S.units = before; duel.stop = true; }
+  }
+  function hear(m, host) {
+    if (m.k === 'hold') duel.away = !!m.on;
+    else if (m.k === 'again') { duel.theirs = true; if (!duel.mine) { $('#again').textContent = 'Your friend is ready. Play again'; } else if (host) duelStart(); }
+    else if (m.k === 'quit') { const w = ME; if (!S.over) { S.over = { winner: w, why: 'left' }; (duel.inbox || S.events).push({ e: 'over', winner: w, why: 'left' }); } duel.gone = true; $('#again').disabled = true; $('#again').textContent = 'Your friend has left'; }
+    else if (host && !S.over && (m.k === 'o' || m.k === 't')) {
+      if (m.n > duel.ack) duel.ack = m.n;
+      if (m.k === 't') { if (['spear', 'archer', 'knight'].includes(m.t)) Sim.train(S, 1, m.t); }
+      else {
+        const o = m.o || {}, ids = Array.isArray(m.ids) ? m.ids.filter(i => { const u = typeof i === 'number' && Sim.entity(S, i); return u && u.side === 1; }).slice(0, 20) : [], t = o.kind === 'attack' && Sim.entity(S, o.tid);
+        if (o.kind === 'go' && isFinite(o.x) && isFinite(o.y)) Sim.issue(S, 1, ids, { kind: 'go', x: clamp(+o.x, 8, WW - 8), y: clamp(+o.y, 8, WH - 8) });
+        else if (t && t.side === 0) Sim.issue(S, 1, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join') Sim.issue(S, 1, ids, { kind: o.kind });
+      }
+      duel.at = 0;                                    // answer at once
+    }
+  }
+  function again() { duel.mine = true; $('#again').disabled = true; $('#again').textContent = 'Waiting for your friend'; tell({ k: 'again' }); if (duel.theirs && !ME) duelStart(); }
+  function talk(now) {                                // true while the match must wait
+    const quiet = now - duel.heard; let text = '';
+    if (mode !== 'look' && !duel.gone) {
+      if (!link || !link.up) text = 'Connection lost. Trying to reach your friend again.'; else if (duel.away) text = 'Your friend has stepped away. The match will wait.'; else if (quiet > 3000) text = 'Waiting for your friend.';
+      if (link && link.up && !duel.away && quiet > 11000) { duel.heard = now; link.hangUp(); }
+    }
+    $('#wait').hidden = !text; if (text && $('#wait').textContent !== text) $('#wait').textContent = text;
+    return !!text;
+  }
+  function relay(now) {
+    if (ME) { if (now - (duel.at || 0) > 700) { duel.at = now; tell({ k: 'p' }); } S.events = duel.inbox; duel.inbox = []; return; }
+    if (S.events.length) duel.out = duel.out.concat(S.events).slice(-60);
+    if (now - duel.at < 240 || !link || !link.up || link.crowded()) return;
+    const s = Object.assign({}, S, { events: [], sides: S.sides.map(p => Object.assign({}, p, { ai: {} })) });
+    if (link.send({ k: 's', m: duel.no, a: duel.ack, e: duel.out, s })) { duel.at = now; duel.out = []; }
+  }
+  $('#duel').onclick = () => friendly(true); $('#fclose').onclick = () => { hangUp(); friendly(false); };
+  $('#hostit').onclick = () => { status('Setting up your match.'); connect(true); };
+  const joinIt = () => { const c = Net.tidy($('#code').value); if (c.length < 5) return status('The code has five letters.', true); status('Looking for your friend.'); connect(false, c); };
+  $('#joinit').onclick = joinIt; $('#code').onkeydown = e => { if (e.key === 'Enter') joinIt(); };
+  $('#invite').onclick = () => {
+    const url = location.href.split('#')[0] + '#join-' + link.code, done = () => status('Link copied. Send it to your friend and keep this page open.');
+    if (navigator.share) navigator.share({ title: 'Riders and Seasons', text: 'Play me at Riders and Seasons. Code: ' + link.code, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => status(url)); else status(url);
+  };
 
   let last = 0, acc = 0, hudAt = 0, saveAt = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, (now - last) / 1000 || 0); last = now; clock += dt;
     if (mode === 'title') { Title($('#scene'), calm ? 3 : clock); return; }
-    if (mode === 'play') { acc += dt; while (acc >= Sim.STEP) { acc -= Sim.STEP; AI.run(S, 1); Sim.step(S); if (S.over) { acc = 0; break; } } for (const id of sel) if (!Sim.entity(S, id)) sel.delete(id); }
-    news(); if (mode !== 'menu') moveMen(dt); frameCam(dt); draw(mode === 'menu' ? 0 : dt);
+    const held = duel && talk(now), live = !held && (mode === 'play' || duel && mode === 'menu');
+    if (live) {
+      acc += dt;
+      while (acc >= Sim.STEP) { acc -= Sim.STEP; if (!duel) AI.run(S, 1); if (duel && ME) guess(); else Sim.step(S); if (S.over) { acc = 0; break; } }
+      for (const id of sel) if (!Sim.entity(S, id)) sel.delete(id);
+    }
+    if (duel) relay(now);
+    news(); if (live || mode === 'look') moveMen(dt); frameCam(dt); draw(live || mode === 'look' ? dt : 0);
     if (now - hudAt > 160 || dirty) { hudAt = now; hud(); if (stage.clientWidth !== seenW || stage.clientHeight !== seenH) size(); drawMini(); }
-    if (now - saveAt > 5000 && mode === 'play') { saveAt = now; keep(); }
+    if (now - saveAt > 5000 && mode === 'play' && !duel) { saveAt = now; keep(); }
   }
+  function invited() { const m = /^#join-([a-z]{5})$/i.exec(location.hash); if (m) { friendly(true); $('#code').value = m[1].toUpperCase(); } }
   function boot(data) {
     const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); seg(); labels(); toTitle();
     const s = data && data.save && unpack(data.save); if (s) { begin(s); pause(true); }
+    if (!s) invited();
+    addEventListener('hashchange', () => { if (mode === 'title' && !link) invited(); });
     requestAnimationFrame(frame);
   }
   const hot = self.claude && self.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ save: pack() }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
-  self.__game = { get S() { return S; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
+  self.__game = { get S() { return S; }, get link() { return link; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
 }

@@ -52,10 +52,11 @@ Choices made for the demo, all open to change:
 - A year is 16 minutes, four per season. The river freezes 20 seconds into winter and thaws 45 seconds before the end.
 - It works in portrait and landscape.
 - If a king dies, his side loses.
+- Two friends can play each other online with a short code.
 
 ## Still to decide
 
 - Whether to stay in the browser or move to app stores
-- Campaign, multiplayer or both
+- Campaign, and how far to take multiplayer beyond friend matches
 - More maps, factions and buildings
 - Whether to hide the enemy behind fog of war

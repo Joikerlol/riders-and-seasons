@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Riders and Seasons</title>
-<meta name="claude:search" content="A medieval pixel-art real-time strategy game for phones, one player against a computer rival. You lead a king, squads and villages through one year. Orders to distant squads travel by rider and can be cut off, the river freezes and thaws, and winter brings hunger. Similar in genre to Age of Empires II.">
+<meta name="claude:search" content="A medieval pixel-art real-time strategy game for phones, one player against a computer rival, or two friends in their own browsers. You lead a king, squads and villages through one year. Orders to distant squads travel by rider and can be cut off, the river freezes and thaws, and winter brings hunger. Similar in genre to Age of Empires II.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -54,11 +54,12 @@ header{background:var(--ink);padding:6px 10px 7px;display:grid;gap:5px}
 #banner.on{opacity:1}#banner b{display:block;font:400 54px/1 "Jacquard 24","Pixelify Sans",serif}
 #news{position:absolute;left:8px;top:8px;right:92px;display:grid;gap:5px;justify-items:start;pointer-events:none}
 #news button{pointer-events:auto;text-align:left;background:rgba(42,27,46,.92);border-radius:4px;padding:6px 10px;min-height:36px;font-size:15px;line-height:1.25}
-#news .bad{background:#8f2b31}#news .good{background:#28539c}
+#news .bad{background:#8f2b31}#news .good{background:#2c6a4a}
+#wait{position:absolute;left:0;right:0;top:38%;padding:18px 20px;text-align:center;background:rgba(42,27,46,.94);font-size:18px;pointer-events:none}
 #tip{position:absolute;left:8px;right:8px;bottom:8px;max-width:520px;margin:auto;background:var(--text);color:var(--ink);border-radius:4px;padding:4px 4px 4px 12px;display:flex;align-items:center;font-size:16px}
 #tip p{flex:1;padding:6px 0}#tip button{width:44px;font-size:20px}
 </style>
-<main id="stage"><canvas id="view"></canvas><canvas id="mini" width="108" height="180" aria-label="Map"></canvas><div id="news" aria-live="polite"></div><div id="banner"><b></b><span></span></div><div id="tip" hidden><p></p><button aria-label="Hide tips">×</button></div></main>
+<main id="stage"><canvas id="view"></canvas><canvas id="mini" width="108" height="180" aria-label="Map"></canvas><div id="news" aria-live="polite"></div><div id="banner"><b></b><span></span></div><div id="wait" role="status" hidden></div><div id="tip" hidden><p></p><button aria-label="Hide tips">×</button></div></main>
 <style>
 #dock{background:var(--ink);padding:7px 8px 9px;display:grid;gap:7px}
 #chips button+button{margin-left:6px}#chips{display:flex;-webkit-overflow-scrolling:touch;overflow-x:auto;scrollbar-width:none}
@@ -101,13 +102,26 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
   <div class="card"><h1>Riders and Seasons</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><button id="start" class="btn main">Begin the year</button><small>A match lasts up to 16 minutes. Best with sound on.</small></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play a friend</button><small>A match lasts up to 16 minutes. Best with sound on.</small></div>
 </section>
-<section id="menu" class="over sheet" hidden><div><h2>Paused</h2>
+<style>
+#friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#code{font:600 24px "Pixelify Sans",ui-rounded,sans-serif;letter-spacing:.16em;text-transform:uppercase;width:100%;height:52px;border:0;border-radius:4px;padding:0 14px;background:var(--text);color:var(--ink);-webkit-user-select:text;user-select:text}
+#code::placeholder{color:#8a7a86;letter-spacing:0;text-transform:none;font-weight:500;font-size:18px}#code:focus{outline:3px solid var(--gold)}
+#fcode{font:700 52px/1.1 "Pixelify Sans",ui-rounded,sans-serif;letter-spacing:.12em;text-align:center;color:var(--gold);-webkit-user-select:text;user-select:text}
+#friend .part{display:grid;gap:12px}#friend a{color:var(--gold);overflow-wrap:anywhere}#fstat{min-height:22px;color:var(--soft)}#fstat.bad{color:#ffb09f}
+button[disabled]{opacity:.55}
+</style>
+<section id="friend" class="over sheet" hidden><div><h2>Play a friend</h2>
+  <div id="fpick" class="part"><p>One of you hosts and plays blue from the south. The other joins with the code and plays red from the north.</p><button class="btn main" id="hostit">Host a match</button><div class="join"><input id="code" maxlength="5" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" id="joinit">Join</button></div></div>
+  <div id="fhost" class="part" hidden><p>Your friend opens the game, taps Play a friend and types this code. Or send them a link.</p><p id="fcode"></p><button class="btn main" id="invite">Send the link</button></div>
+  <div id="fweb" class="part" hidden><p></p><a target="_blank" rel="noopener">joikerlol.github.io/riders-and-seasons</a></div>
+  <p id="fstat" aria-live="polite"></p><button class="btn" id="fclose">Close</button></div></section>
+<section id="menu" class="over sheet" hidden><div><h2 id="mhead">Paused</h2><p id="mnote" hidden>The match goes on while this menu is open.</p>
   <ul><li>Spearmen beat knights. Knights beat archers. Archers beat spearmen.</li><li>Tap a squad, then tap where it should go. Double tap picks every squad close by.</li><li>Put troops on the road between the rival king and his army to cut down his riders.</li><li>In winter, squads far from your villages and keep freeze.</li><li>If both kings live to the year's end, whoever holds more villages wins.</li></ul>
   <div class="two"><button class="btn" id="tmusic"></button><button class="btn" id="tsound"></button></div>
   <button class="btn main" id="back">Return to the field</button><button class="btn" id="quit">Give up this match</button></div></section>
-<section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button></div></section>
+<section id="end" class="over sheet" hidden><div><h2></h2><p></p><dl></dl><button class="btn main" id="again">Play another year</button><button class="btn" id="look">Look at the field</button><button class="btn" id="leave" hidden>Back to the title</button></div></section>
 <div id="oops" hidden style="position:fixed;left:0;right:0;bottom:0;z-index:9;background:#8f2b31;color:#fff;padding:14px 16px;font-size:15px"></div>
 <script>
 // Older browsers: say plainly what went wrong instead of showing a blank page.
@@ -116,11 +130,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js"></script>
-<script src="src/ai.js"></script>
-<script src="src/art.js"></script>
-<script src="src/music.js"></script>
-<script src="src/title.js"></script>
-<script src="src/main.js"></script>
+<script src="src/sim.js?v=2"></script>
+<script src="src/ai.js?v=2"></script>
+<script src="src/art.js?v=2"></script>
+<script src="src/music.js?v=2"></script>
+<script src="src/net.js?v=2"></script>
+<script src="src/title.js?v=2"></script>
+<script src="src/main.js?v=2"></script>
 </body>
 </html>

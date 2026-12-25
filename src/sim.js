@@ -189,7 +189,7 @@
   }
   function newMatch(opts) {
     opts = opts || {};
-    const S = { v: 1, t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), level: opts.level == null ? 1 : opts.level,
+    const S = { v: 1, t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), level: opts.level == null ? 1 : opts.level, versus: !!opts.versus,
       units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: i === 0 ? 0 : i === 3 ? 1 : -1, taker: -1, take: 0 })),
@@ -221,11 +221,12 @@
     const q = seasonAt(S.t), o = owned(S, s), n = squadsOf(S, s).length;
     return { gold: GOLD_KEEP + GOLD_VILLAGE * o, food: KEEP_FOOD[q] + FOOD_YIELD[q] * o - EAT * n * (q === 3 ? 1.35 : 1) };
   }
-  function train(S, side, type) {
+  function whyNot(S, side, type) {             // what stops this side raising a squad, if anything
     const d = TYPES[type], p = S.sides[side];
-    if (S.over || p.gold < d.cost) return 'gold';
-    if (squadsOf(S, side).length >= capOf(S, side)) return 'cap';
-    if (p.food < d.food) return 'food';
+    return S.over || p.gold < d.cost ? 'gold' : squadsOf(S, side).length >= capOf(S, side) ? 'cap' : p.food < d.food ? 'food' : null;
+  }
+  function train(S, side, type) {
+    const d = TYPES[type], p = S.sides[side], no = whyNot(S, side, type); if (no) return no;
     p.gold -= d.cost; p.food -= d.food; p.stat.trained++;
     const k = S.keeps[side], dir = side ? 1 : -1, n = p.stat.trained;
     const u = addUnit(S, side, type, k.x + ((n * 37) % 90) - 45, k.y + dir * (38 + (n % 2) * 24));
@@ -326,7 +327,7 @@
   }
   function economy(S, q, dt) {
     for (let s = 0; s < 2; s++) {
-      const p = S.sides[s], i = income(S, s), boost = s === 1 ? [0.62, 0.88, 1.15][S.level] : 1;
+      const p = S.sides[s], i = income(S, s), boost = s === 1 && !S.versus ? [0.62, 0.88, 1.15][S.level] : 1;
       p.gold = Math.min(999, p.gold + i.gold * dt * boost);
       p.food = Math.max(0, Math.min(999, p.food + i.food * dt));
       const h = p.food <= 0 && i.food < 0;
@@ -490,6 +491,6 @@
 
   const api = { T, W, H, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, KEEP_RANGE, VILLAGES, KEEPS, ROADS,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, grid, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
-    newMatch, step, issue, train, kingOf, squadsOf, entity, menOf, owned, capOf, powerOf, income, supplied, dist, rnd };
+    newMatch, step, issue, train, whyNot, kingOf, squadsOf, entity, menOf, owned, capOf, powerOf, income, supplied, dist, rnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
