@@ -1,4 +1,4 @@
-// Riders and Seasons: game rules. No drawing or sound in here, so the same
+// A Year to Reign: game rules. No drawing or sound in here, so the same
 // code runs in the browser and in the Node match simulator (tools/simulate.js).
 // The whole match lives in one plain JSON object, which is what makes saving easy.
 (function (root) {

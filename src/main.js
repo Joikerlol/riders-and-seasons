@@ -509,7 +509,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 11, PROTO = 11, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 12, PROTO = 11, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -679,7 +679,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   $('#joinit').onclick = joinIt; $('#code').onkeydown = e => { if (e.key === 'Enter') joinIt(); };
   $('#invite').onclick = () => {
     const url = location.origin + location.pathname + '?v=' + VERSION + '#join-' + link.code, done = () => status('Link copied. Send it to your friend and keep this page open.');
-    if (navigator.share) navigator.share({ title: 'Riders and Seasons', text: 'Play me at Riders and Seasons. Code: ' + link.code, url }).catch(() => {});
+    if (navigator.share) navigator.share({ title: 'A Year to Reign', text: 'Play me in A Year to Reign. Code: ' + link.code, url }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => status(url)); else status(url);
   };
 

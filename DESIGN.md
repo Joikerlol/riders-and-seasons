@@ -1,4 +1,4 @@
-# Riders and Seasons: design brief
+# A Year to Reign: design brief
 
 A medieval RTS for phones, in pixel art. Your orders travel by rider, and every match lasts one year.
 

@@ -1,4 +1,4 @@
-# Riders and Seasons
+# A Year to Reign
 
 A medieval pixel-art RTS for mobile. Your orders travel by rider, and every match lasts one year.
 

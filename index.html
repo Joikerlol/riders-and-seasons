@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Riders and Seasons</title>
+<title>A Year to Reign</title>
 <meta name="claude:search" content="A medieval pixel-art real-time strategy game for phones, one player against a computer rival, or up to four friends in their own browsers, one on one or two on two. You lead a king, squads and villages through one year. Orders to distant squads travel by rider and can be cut off, the river freezes and thaws, and winter brings hunger. Similar in genre to Age of Empires II.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A Year to Reign">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1b2e">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
@@ -101,11 +102,11 @@ h2{font:400 46px/1 "Jacquard 24","Pixelify Sans",serif}
 .sheet dt{color:var(--soft)}.sheet dd{text-align:right;min-width:42px}
 .sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sheet ul{padding-left:18px;display:grid;gap:5px;font-size:15px}
-@media(max-height:460px) and (min-width:560px){h1{font-size:46px;margin-bottom:4px}#title .card{padding-top:8px}#title .go{padding:8px 16px;gap:6px}#title small{display:none}}
+@media(max-height:460px) and (min-width:560px){h1 br{display:none}#title .card{max-width:none}#title p{max-width:none;font-size:15px}h1{font-size:46px;margin-bottom:4px}#title .card{padding-top:8px}#title .go{padding:8px 16px;gap:6px}#title small{display:none}}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
-  <div class="card"><h1>Riders and Seasons</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 11</small></div>
+  <div class="card"><h1>A Year <br>to Reign</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><small>A match lasts up to 16 minutes. Best with sound on. Version 12</small></div>
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -136,12 +137,12 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=11"></script>
-<script src="src/ai.js?v=11"></script>
-<script src="src/art.js?v=11"></script>
-<script src="src/music.js?v=11"></script>
-<script src="src/net.js?v=11"></script>
-<script src="src/title.js?v=11"></script>
-<script src="src/main.js?v=11"></script>
+<script src="src/sim.js?v=12"></script>
+<script src="src/ai.js?v=12"></script>
+<script src="src/art.js?v=12"></script>
+<script src="src/music.js?v=12"></script>
+<script src="src/net.js?v=12"></script>
+<script src="src/title.js?v=12"></script>
+<script src="src/main.js?v=12"></script>
 </body>
 </html>
