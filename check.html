@@ -9,7 +9,7 @@ var out = document.getElementById('log'), sum = document.getElementById('sum');
 function line(a, b) { var l = document.createElement('li'), s = document.createElement('b'); l.appendChild(document.createTextNode(a + ' ')); s.textContent = b; l.appendChild(s); out.appendChild(l); }
 window.onerror = function (m) { sum.textContent = 'This browser stopped with an error: ' + m; };
 </script>
-<script src="src/net.js?v=4"></script>
+<script src="src/net.js?v=5"></script>
 <script>
 {
   const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(1) + ' s';
@@ -24,10 +24,10 @@ window.onerror = function (m) { sum.textContent = 'This browser stopped with an 
     waiting: none, open: none, fail: none, data: m => { if (m.at) trip.push(Date.now() - m.at); }
   });
   setTimeout(() => {
-    const p = host.paths(); line('Relay 1 (broker.emqx.io):', p[0] ? 'working' : 'no answer'); line('Relay 2 (broker.hivemq.com):', p[1] ? 'working' : 'no answer');
+    const p = host.paths(); Net.relays.forEach((r, i) => line(r + ':', p[i] ? 'working' : 'no answer')); const any = p.indexOf(true) >= 0;
     trip.sort((a, b) => a - b);
     if (paired) { line('Match updates that arrived:', got + ' of ' + sent); line('Typical round trip:', trip.length ? trip[trip.length >> 1] + ' ms' : 'none'); }
-    sum.textContent = paired && got > sent * 0.7 ? 'This phone can play friend matches.' : p[0] || p[1] ? 'A relay answers, but messages are not getting through.' : 'This network blocks both relays. Try mobile data or another Wi-Fi.';
+    sum.textContent = paired && got > sent * 0.7 ? 'This phone can play friend matches.' : any ? 'A relay answers, but messages are not getting through.' : 'None of the relays can be reached from this network. Try mobile data or another Wi-Fi.';
     host.close(); if (guest) guest.close();
   }, 13000);
 }

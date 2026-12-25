@@ -19,7 +19,7 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 
 Tap **Play a friend**, then **Host a match**, and send the link or the five-letter code. The host plays blue, the guest plays red.
 
-The two browsers talk through free public MQTT test relays (`broker.emqx.io`, with `broker.hivemq.com` as a second path). Match data on them is public and there is no promise of uptime, which is fine for a demo but not for a release. The host's browser runs the match, so if the host closes the page, the match ends.
+The two browsers talk through free public MQTT test relays (`broker.emqx.io`, `broker.hivemq.com` and `mqtt.eclipseprojects.io`). Match data on them is public and there is no promise of uptime, which is fine for a demo but not for a release. The host's browser runs the match, so if the host closes the page, the match ends.
 
 If two phones can't find each other, open `check.html` on both. It tests the relays from that phone and says what works.
 

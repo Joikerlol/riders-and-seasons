@@ -1,10 +1,11 @@
 // Head-to-head connection. Both browsers talk through a free public message
 // relay (MQTT over a secure WebSocket), so it works on Wi-Fi and mobile data.
-// Two relays are used: if one is down or slow to answer, the other carries on.
+// Three relays are used: if one is down or blocked, the others carry on. The
+// last one is on port 443, which strict networks allow too.
 // Written without a library so that older iOS browsers can run it.
 (function (root) {
   'use strict';
-  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
   const LETTERS = 'ABCDEFGHJKMNPRSTWXYZ';        // nothing that looks like another letter or a digit
   const now = () => Date.now();
   function random(n) {
@@ -104,6 +105,6 @@
       close() { closed = true; clearInterval(clock); for (const r of relays) r.close(); }
     };
   }
-  root.Net = { host: (v, on) => Link('host', random(5), v, on), join: (code, v, on) => Link('guest', code, v, on), able: !!(root.WebSocket && root.Uint8Array),
+  root.Net = { relays: RELAYS.map(u => u.split('/')[2].split(':')[0]), host: (v, on) => Link('host', random(5), v, on), join: (code, v, on) => Link('guest', code, v, on), able: !!(root.WebSocket && root.Uint8Array),
     tidy: s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5) };
 })(self);
