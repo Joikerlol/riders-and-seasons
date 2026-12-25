@@ -11,6 +11,7 @@
 
   let S = null, mode = 'title', sel = new Set(), level = 1, dirty = true, clock = 0;
   let ME = 0;                                         // which side this player leads: even sides are the south team, odd the north
+  let shop = false;                                   // is the market panel open?
   let four = false;                                   // two on two?
   let link = null, duel = null;                       // the connection to a friend, and the match played over it
   const cam = { x: WW / 2, y: WH * 0.8, s: 0, to: null }, tips = { on: true, i: 0, at: 0, orders: 0, king: false };
@@ -155,6 +156,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const list = [];
     for (const p of Art.props()) if (sees(p.x, p.y, 30)) list.push({ y: p.y, p });
     for (const k of S.keeps) if (sees(k.x, k.y, 90)) list.push({ y: k.y + 8, k });
+    for (const m of S.markets) if (m && sees(m.x, m.y, 40)) list.push({ y: m.y + 8, m });
     for (const v of S.villages) if (sees(v.x, v.y, 80)) { list.push({ y: v.y - 22, v }); list.push({ y: v.y + 1, f: v }); }
     for (const u of S.units) { const m = men.get(u.id); if (m && sees(u.x, u.y, 40)) for (const o of m.l) list.push({ y: o.y, o, u }); }
     for (const r of S.riders) if (sees(r.x, r.y, 20)) list.push({ y: r.y, r });
@@ -163,6 +165,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const beat = Math.floor(clock * 7);
     for (const e of list) {
       if (e.p) { const s = Art.trees[q][e.p.v]; g.drawImage(s, e.p.x - 12, e.p.y - 28); }
+      else if (e.m) { const m = e.m; g.drawImage(m.built < 1 ? Art.frame : Art.markets[m.side][onSnow ? 1 : 0], m.x - 25 | 0, m.y - 28 | 0); if (m.built < 1) { box(g, m.x - 15 | 0, m.y - 36 | 0, 30, 4, DARK); box(g, m.x - 14 | 0, m.y - 35 | 0, 28 * m.built | 0, 2, BASE.G); } else if (m.hp < m.max) meter(m.x - 16, m.y - 36, 32, m.hp / m.max, m.side); }
       else if (e.k) { const k = e.k, sh = k.hit ? (beat % 2) : 0; g.drawImage(k.hp > 0 ? Art.keeps[k.side][onSnow ? 1 : 0] : Art.ruin, k.x - 36 + sh | 0, k.y - 60 | 0); if (k.hp < k.max && k.hp > 0) meter(k.x - 26, k.y - 66, 52, k.hp / k.max, k.side); }
       else if (e.v) { const v = e.v; for (const [dx, dy, t] of [[-24, 0, v.i % 2], [0, -5, 1 - v.i % 2], [22, 1, v.i % 2]]) g.drawImage(Art.cottages[t][onSnow ? 1 : 0], v.x + dx - 10 | 0, v.y - 38 + dy | 0); }
       else if (e.f) flag(e.f, beat);
@@ -212,6 +215,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const k = 3 / T; mg.drawImage(miniLand.c, 0, 0);
     const dot = (o, s, c) => { mg.fillStyle = DARK; mg.fillRect(o.x * k - s / 2 - 1, o.y * k - s / 2 - 1, s + 2, s + 2); mg.fillStyle = c; mg.fillRect(o.x * k - s / 2, o.y * k - s / 2, s, s); };
     for (const v of S.villages) { mg.fillStyle = DARK; mg.fillRect(v.x * k - 6, v.y * k - 6, 12, 12); mg.fillStyle = v.owner < 0 ? '#e9e2d6' : TEAM[v.owner].T; mg.fillRect(v.x * k - 4.5, v.y * k - 4.5, 9, 9); }
+    for (const m of S.markets) if (m) { mg.fillStyle = DARK; mg.fillRect(m.x * k - 4, m.y * k - 3, 8, 7); mg.fillStyle = BASE.g; mg.fillRect(m.x * k - 3, m.y * k - 2, 6, 5); }
     for (const p of S.keeps) dot(p, 11, p.hp > 0 ? TEAM[p.side].t : '#8d8790');
     for (const u of S.units) if (u.type === 'farmer') { mg.fillStyle = TEAM[u.side].L; mg.fillRect(u.x * k - 1.5, u.y * k - 1.5, 3, 3); } else dot(u, u.type === 'king' ? 6 : 5, u.type === 'king' ? BASE.G : TEAM[u.side].L);
     for (const r of S.riders) { mg.fillStyle = foes(r.side, ME) ? '#ffb3a3' : '#fff'; mg.fillRect(r.x * k - 1.5, r.y * k - 1.5, 3, 3); }
@@ -264,21 +268,25 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const pick = (list, p, r) => { let b = null, bd = r; for (const u of list) { const d = Math.hypot(u.x - p.x, u.y - 6 - p.y); if (d < bd) { bd = d; b = u; } } return b; };
   function tapped(p) {
     const r = Math.max(22, 26 * dpr / cam.s), own = pick(S.units.filter(u => u.side === ME), p, r), foe = pick(S.units.filter(u => foes(u.side, ME)), p, r);
+    const atStall = m => m && Math.abs(p.x - m.x) < 27 && p.y > m.y - 30 && p.y < m.y + 13;
     const inKeep = k => Math.abs(p.x - k.x) < 36 && p.y > k.y - 60 && p.y < k.y + 16;
     if (sel.size) {
       const strike = [...sel].some(i => { const u = Sim.entity(S, i); return u && u.type !== 'farmer' && u.type !== 'trebuchet'; });
       if (foe && !strike) return say('Farmers cannot fight, and trebuchets only strike castles.');
       if (foe && !(own && Math.hypot(own.x - p.x, own.y - p.y) < Math.hypot(foe.x - p.x, foe.y - p.y))) return order({ kind: 'attack', tid: foe.id }, foe);
       const theirs = S.keeps.find(k => k.hp > 0 && foes(k.side, ME) && inKeep(k)); if (theirs) return order({ kind: 'attack', tid: theirs.id }, theirs);
+      const stall = S.markets.find(m => atStall(m) && foes(m.side, ME)); if (stall && strike) return order({ kind: 'attack', tid: stall.id }, stall);
       if (!own && inKeep(S.keeps[ME])) return order({ kind: 'back' }, S.keeps[ME]);
     }
     const now = performance.now();
+    if (!own && !sel.size && atStall(S.markets[ME])) { shop = true; dirty = true; Music.play('pick'); return; }
     if (own) {
+      shop = false;
       if (own.type !== 'king' && lastTap.id === own.id && now - lastTap.t < 380) { sel = new Set(Sim.squadsOf(S, ME).filter(u => Sim.dist(u, own) < 115).map(u => u.id)); }
       else if (sel.size === 1 && sel.has(own.id)) sel.clear(); else sel = new Set([own.id]);
       lastTap = { id: own.id, t: now }; dirty = true; Music.play('pick'); return;
     }
-    if (!sel.size) return;
+    if (!sel.size) { if (shop) { shop = false; dirty = true; } return; }
     const farm = [...sel].every(i => { const u = Sim.entity(S, i); return u && u.type === 'farmer'; }) && Sim.FIELDS.find(f => Math.abs(f.x - p.x) < 22 && Math.abs(f.y - p.y) < 25);
     if (farm) {
       if (!Sim.mayFarm(S, ME, farm)) return say('A rival holds that village. Take it before you farm there.');
@@ -324,7 +332,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     us.forEach((u, n) => { const b = $('#chips').children[n]; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.type === 'farmer' && u.work >= 1 ? img('food', 16) : u.cold ? img('cold', 16) : ''); });
     acts(p); dirty = false; tip();
   }
+  const us0 = () => [...sel].some(i => Sim.entity(S, i)), stallImg = () => src['stall' + ME] || (src['stall' + ME] = `<img alt="" width="50" height="40" style="image-rendering:pixelated" src="${Art.markets[ME][0].toDataURL()}">`);
   function acts(p) {
+    if (us0()) shop = false; const stall = S.markets[ME], b = $('#shop'); b.hidden = S.sides[ME].out || !!S.over; b.className = shop ? 'on' : ''; put(b, stallImg() + `<span>${stall ? stall.built < 1 ? 'Building' : 'Market' : img('coin', 14) + Sim.MARKET.cost}</span>`);
     if (S.sides[ME].out) { put($('#line'), S.over ? '' : 'Your king has fallen, but your ally fights on.'); put($('#acts'), ''); return; }
     const us = [...sel].map(i => Sim.entity(S, i)).filter(Boolean), king = Sim.kingOf(S, ME) || S.keeps[ME]; let line, h;
     if (us.length) {
@@ -332,13 +342,19 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Farmers, ', only.type === 'farmer' ? (only.work >= 1 ? 'Farmers at work, ' : 'Farmers, ') : 'Farmers, ') : us.length + ' squads';
       line = only === king ? 'The king: tap where he should ride. Keep him safe.' : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(u => Sim.dist(u, king))) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once`;
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">Fall back<small>To the keep</small></button><button data-a="none">Cancel<small>Deselect</small></button>`;
+    } else if (shop) {
+      const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
+      if (!stall) { line = 'A market trades gold and food. Rivals can burn it.'; h = `<button data-t="market" class="wide ${no('market')}">Build a market<small>${img('coin', 14)}${Sim.MARKET.cost}, takes ${Sim.MARKET.time} s</small></button>` + close; }
+      else if (stall.built < 1) { line = `Your market opens in ${Math.ceil((1 - stall.built) * Sim.MARKET.time)} s`; h = '<button class="wide no">Building<small>Beside your castle</small></button>' + close; }
+      else { line = 'Each deal worsens the price. It recovers in time.'; h = `<button data-t="buy" class="${no('buy')}">Buy food<small>${img('coin', 14)}${lot} for ${img('food', 14)}${Sim.offer(S, ME, 'buy')}</small></button><button data-t="sell" class="${no('sell')}">Sell food<small>${img('food', 14)}${lot} for ${img('coin', 14)}${Sim.offer(S, ME, 'sell')}</small></button>` + close; }
     } else {
       const n = Sim.squadsOf(S, ME).length, cap = Sim.capOf(S, ME), f = Sim.farmersOf(S, ME).length, fcap = Sim.farmCap(S, ME);
       line = `Raise units: ${n} of ${cap} squads, ${f} of ${fcap} farmers`;
       h = ['farmer', 'spear', 'archer', 'knight', 'trebuchet'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${Sim.whyNot(S, ME, k) ? 'no' : ''}">${d.name}${d.from && Sim.seasonAt(S.t) < d.from ? `<small>from</small><small>${Sim.SEASONS[d.from].toLowerCase()}</small>` : `<small>${img('coin', 14)}${d.cost}</small><small>${d.food ? img('food', 14) + d.food : 'no food'}</small>`}</button>`; }).join('');
     }
-    put($('#line'), line); put($('#acts'), h); $('#acts').className = us.length ? '' : 'five';
+    put($('#line'), line); put($('#acts'), h); $('#acts').className = us.length || shop ? '' : 'five';
   }
+  $('#shop').onclick = () => { if (mode !== 'play') return; shop = !shop; sel.clear(); dirty = true; Music.play('pick'); hud(); };
   $('#chips').onclick = e => {
     const b = e.target.closest('button'); if (!b || mode !== 'play') return; const id = b.dataset.id;
     if (id === 'all') { const all = Sim.squadsOf(S, ME).map(u => u.id); sel = sel.size === all.length ? new Set() : new Set(all); }
@@ -349,8 +365,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const b = e.target.closest('button'); if (!b || mode !== 'play') return;
     if (b.dataset.t) {
       const guest = duel && !duel.host, r = guest ? Sim.whyNot(S, ME, b.dataset.t) || (tell({ k: 't', t: b.dataset.t }) ? null : 'link') : Sim.train(S, ME, b.dataset.t);
-      if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'early') say('Trebuchets can be built from summer on.'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say('Not enough food to raise a squad.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else if (r === 'farms') say('Take another village to support more farmers.'); else Music.play('train');
-    } else if (b.dataset.a === 'none') { sel.clear(); dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else order({ kind: b.dataset.a }, null);
+      if (r === 'has' || r === 'none') return; if (Sim.DEALS.includes(b.dataset.t) && !(typeof r === 'string')) { Music.play(b.dataset.t === 'market' ? 'train' : 'coin'); dirty = true; return hud(); }
+      if (r === 'food' && b.dataset.t === 'sell') say('You need 50 food to sell.'); else if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'early') say('Trebuchets can be built from summer on.'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say(S.markets[ME] ? 'Not enough food. You can buy some at your market.' : 'Not enough food. Send out farmers, or build a market to buy some.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else if (r === 'farms') say('Take another village to support more farmers.'); else Music.play('train');
+    } else if (b.dataset.a === 'none') { sel.clear(); shop = false; dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else order({ kind: b.dataset.a }, null);
     hud();
   };
 
@@ -396,6 +413,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
         else { banner(`${COLOR[e.side]} has fallen`, foes(e.side, ME) ? 'One rival left' : ''); Music.play('win'); }
         dirty = true;
       }
+      else if (e.e === 'market') { if (e.up) { if (mine) { say('Your market is open.', 'good', e); Music.play('village'); } } else { for (let i = 0; i < 14; i++) puffs.push({ x: e.x + (Math.random() - 0.5) * 44, y: e.y - 8 + (Math.random() - 0.5) * 30, t: 0.4 + Math.random() * 0.6, c: ['#f0bd55', '#d9543a', '#8d8790'][i % 3] }); if (mine) { say('Your market has burned down.', 'bad', e); Music.play('alarm'); shop = false; } else say(foes(e.side, ME) ? 'A rival market has burned down.' : `${COLOR[e.side]}’s market has burned down.`, foes(e.side, ME) ? 'good' : 'bad', e); } }
       else if (e.e === 'sub' && !mine) say(e.on ? `The computer now plays ${COLOR[e.side].toLowerCase()}.` : `${COLOR[e.side]} is back.`);
       else if (e.e === 'over') finish(e);
     }
@@ -431,14 +449,14 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (!duel) ME = 0;
     S = state || Sim.newMatch(four ? { map: 'teams', level, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level });
     Sim.load(S.map); four = S.sides.length > 2; WW = Sim.W * T; WH = Sim.H * T; miniLand = null;
-    mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); men = new Map(); fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; alarmAt = S.t; dirty = true;
+    mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; alarmAt = S.t; dirty = true;
     Object.assign(tips, { on: store.get('tips') !== 'done' && (!state || !!fresh), i: 0, at: clock, orders: 0, king: false, first: firstTip() });
     for (const k of ['#title', '#menu', '#end', '#friend']) $(k).hidden = true; $('#mhead').textContent = duel ? 'Menu' : 'Paused'; $('#mnote').hidden = !duel; $('#news').innerHTML = '';
     cam.s = 0; size(); const k = Sim.kingOf(S, ME) || S.keeps[ME]; cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) + (ME & 1 ? 20 : 0) : ME & 1 ? 30 : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
     if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals` : 'The river is in flood. Only the bridge crosses it'); hud(); size();
   }
   const pack = () => S && !duel && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
-  function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 2 && !o.over ? o : null; } catch (e) { return null; } }
+  function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 3 && !o.over ? o : null; } catch (e) { return null; } }
   function pause(yes) { if (yes && mode === 'play') { mode = 'menu'; $('#menu').hidden = false; keep(); } else if (!yes && mode === 'menu') { mode = 'play'; $('#menu').hidden = true; Music.start(); } }
   function keep() { const s = pack(); if (s) store.set('save', s); }
   function toTitle() { hangUp(); mode = 'title'; S = null; ME = 0; four = store.get('four') === '1'; seg(); for (const k of ['#menu', '#end', '#friend']) $(k).hidden = true; $('#title').hidden = false; $('#resume').hidden = !unpack(store.get('save')); }
@@ -462,7 +480,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 8, PROTO = 8, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 9, PROTO = 9, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -524,7 +542,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     else if (!S.over && (m.k === 'o' || m.k === 't')) {
       duel.at = 0;                                    // answer at once
       if (m.n !== f.ack + 1) return; f.ack = m.n; const side = f.seat;
-      if (m.k === 't') { if (['farmer', 'spear', 'archer', 'knight', 'trebuchet'].includes(m.t)) Sim.train(S, side, m.t); return; }
+      if (m.k === 't') { if (['farmer', 'spear', 'archer', 'knight', 'trebuchet', ...Sim.DEALS].includes(m.t)) Sim.train(S, side, m.t); return; }
       const o = m.o || {}, ids = Array.isArray(m.ids) ? m.ids.filter(i => { const u = typeof i === 'number' && Sim.entity(S, i); return u && u.side === side; }).slice(0, 30) : [], t = o.kind === 'attack' && Sim.entity(S, o.tid);
       if (o.kind === 'go' && isFinite(o.x) && isFinite(o.y)) Sim.issue(S, side, ids, { kind: 'go', x: clamp(+o.x, 8, WW - 8), y: clamp(+o.y, 8, WH - 8) });
       else if (t && foes(t.side, side)) Sim.issue(S, side, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join') Sim.issue(S, side, ids, { kind: o.kind });
@@ -669,5 +687,5 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   }
   const hot = self.claude && self.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ save: pack() }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
-  self.__game = { get S() { return S; }, get link() { return link; }, get duel() { return duel; }, get lobby() { return lobby; }, get ME() { return ME; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
+  self.__game = { get S() { return S; }, get link() { return link; }, get duel() { return duel; }, get shop() { return shop; }, get lobby() { return lobby; }, get ME() { return ME; }, get mode() { return mode; }, get sel() { return sel; }, cam, hud, toScreen: p => { const r = stage.getBoundingClientRect(); return { x: r.left + (p.x - cam.x + vw / 2) * cam.s / dpr, y: r.top + (p.y - cam.y + vh / 2) * cam.s / dpr }; } };
 }

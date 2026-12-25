@@ -108,6 +108,7 @@
     cut: t => { noise(fx, t, 0.16, 0.5, 3200); lute2(74, t + 0.05, 0.3); },
     clash: t => { noise(fx, t, 0.07, 0.16, 2600 + Math.random() * 2400); },
     arrow: t => noise(fx, t, 0.09, 0.07, 3800, 'highpass'),
+    coin: t => { bell(88, t, 0.12); bell(93, t + 0.07, 0.12); },
     sling: t => { noise(fx, t, 0.35, 0.3, 420); lute2(38, t, 0.5); },
     smash: t => { noise(fx, t, 0.3, 0.8, 300); noise(fx, t + 0.04, 0.4, 0.4, 900); drum(t, 0.8, fx); },
     village: t => { for (const [m, d] of [[62, 0], [69, 0.12], [74, 0.24], [78, 0.36]]) bell(m, t + d, 0.2); },

@@ -17,6 +17,12 @@
     const near = (p, list, r) => list.filter(u => dist(u, p) < r);
     const sum = l => l.reduce((n, u) => n + Sim.powerOf(u), 0);
 
+    // The market: built once there is gold to spare or food runs short, then used to even things out.
+    const inc0 = Sim.income(S, side).food, short = me.food < 50 || me.food < 110 && inc0 < -0.2, stall = S.markets[side];
+    if (!stall && S.t > 150 && me.gold >= 120 && (short || me.gold > 230) && !near(keep, theirs, 200).length) Sim.train(S, side, 'market');
+    else if (stall && short && me.gold >= (me.food < 20 ? 60 : 130) && Sim.offer(S, side, 'buy') >= 16) Sim.train(S, side, 'buy');
+    else if (stall && me.food > 280 && me.gold < 80 && inc0 > -0.5 && Sim.offer(S, side, 'sell') >= 12) Sim.train(S, side, 'sell');
+
     const farmers = Sim.farmersOf(S, side); recruit(S, side, me, mine, theirs, level, farmers);
 
     // Never repeat an order, and never pester a squad that was just told something.
@@ -91,7 +97,8 @@
         const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
         const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1) || joint || (four && late && strong > rival * 1.1));
         if (siege) for (const u of engines) pool.push(u);
-        ai.wave = { aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
+        const stalls = S.markets.filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market
+        ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
           gather: Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         pool.forEach(u => free.delete(u));
       }
@@ -135,7 +142,7 @@
 
   function center(us) { return { x: us.reduce((n, u) => n + u.x, 0) / us.length, y: us.reduce((n, u) => n + u.y, 0) / us.length }; }
   function target(S, side, w) {
-    const me = S.keeps[side];
+    const me = S.keeps[side], stall = w.burn && Sim.entity(S, w.burn); if (stall) return { keep: stall };
     if (w.kind === 'keep') { const set = w.aim && S.keeps.find(k => k.id === w.aim && k.hp > 0 && Sim.foes(k.side, side)); if (set) return { keep: set }; const k = S.keeps.filter(k => k.hp > 0 && Sim.foes(k.side, side)).sort((a, b) => a.hp - b.hp || dist(a, me) - dist(b, me))[0]; return k ? { keep: k } : null; }
     const v = S.villages.filter(v => v.owner < 0 || Sim.foes(v.owner, side)).sort((a, b) => dist(a, me) - dist(b, me))[0];
     return v ? { x: v.x, y: v.y, i: v.i } : null;

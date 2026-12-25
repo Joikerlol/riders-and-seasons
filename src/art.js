@@ -80,6 +80,26 @@
     if (snow) for (const [x, y, w] of [[23, 9, 26], [3, 25, 16], [53, 25, 16], [20, 37, 32]]) { box(g, x, y, w, 2, '#fff'); box(g, x + 2, y + 2, w - 6, 1, '#d9e5f2'); }
     return c;
   }
+  function marketArt(side, snow) {            // two striped stalls with their wares
+    const c = canvas(50, 40), g = c.getContext('2d'), t = TEAM[side];
+    box(g, 2, 35, 46, 4, 'rgba(30,20,40,.28)');
+    const stall = (x, y, w) => {
+      for (const p of [x + 1, x + w - 3]) { box(g, p, y + 8, 3, 20, '#2a1b2e'); box(g, p + 1, y + 8, 1, 19, '#9c6a3c'); }
+      box(g, x, y + 17, w, 11, '#2a1b2e'); box(g, x + 1, y + 18, w - 2, 9, '#7a4c2c'); box(g, x + 1, y + 18, w - 2, 2, '#b98a55');
+      box(g, x - 2, y, w + 4, 12, '#2a1b2e'); for (let i = 0; i < w + 2; i++) { const a = (i / 4 | 0) % 2, col = a ? '#f2efe6' : t.T; box(g, x - 1 + i, y + 1, 1, 8 + (a ? 0 : 2), col); box(g, x - 1 + i, y + 7, 1, 1, a ? '#cfc8bd' : t.t); }
+      if (snow) { box(g, x - 1, y, w + 2, 2, '#fff'); box(g, x + 2, y + 2, w - 8, 1, '#d9e5f2'); }
+    };
+    stall(24, 2, 22); stall(4, 8, 24);
+    for (const [x, y, a, b] of [[7, 22, '#e9b44c', '#fbe08a'], [13, 22, '#d9543a', '#f29078'], [19, 22, '#6aa646', '#8cc45a'], [31, 16, '#e9b44c', '#fbe08a'], [37, 16, '#e8b48a', '#f2efe6']]) { box(g, x, y, 5, 4, '#2a1b2e'); box(g, x + 1, y, 3, 3, a); box(g, x + 1, y, 1, 1, b); }
+    box(g, 34, 30, 7, 7, '#2a1b2e'); box(g, 35, 31, 5, 5, '#d9c39a'); box(g, 36, 29, 3, 2, '#2a1b2e'); box(g, 42, 31, 6, 6, '#2a1b2e'); box(g, 43, 32, 4, 4, '#9c6a3c');
+    return c;
+  }
+  function frameArt() {                       // the bare posts while it goes up
+    const c = canvas(50, 40), g = c.getContext('2d'); box(g, 2, 35, 46, 4, 'rgba(30,20,40,.28)');
+    for (const [x, y, h] of [[5, 16, 21], [25, 16, 21], [44, 9, 22], [26, 9, 8]]) { box(g, x, y, 4, h, '#2a1b2e'); box(g, x + 1, y + 1, 2, h - 2, '#b98a55'); }
+    for (const [x, y, w] of [[4, 15, 26], [25, 8, 24], [5, 26, 24]]) { box(g, x, y, w, 4, '#2a1b2e'); box(g, x + 1, y + 1, w - 2, 2, '#9c6a3c'); }
+    box(g, 32, 31, 14, 5, '#2a1b2e'); box(g, 33, 32, 12, 3, '#b98a55'); return c;
+  }
   function ruinArt() {
     const c = canvas(72, 76), g = c.getContext('2d');
     box(g, 3, 70, 66, 5, 'rgba(30,20,40,.28)'); stone(g, 5, 52, 14, 20); stone(g, 24, 58, 20, 14); stone(g, 52, 46, 15, 26);
@@ -208,5 +228,5 @@
   }
 
   root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, prepare, LAND, WATER, box,
-    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
 })(self);

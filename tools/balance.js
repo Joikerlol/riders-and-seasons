@@ -80,6 +80,9 @@ const TRICKS = {
       if (prey && (!R.last || R.last !== prey[0].id)) { R.last = prey[0].id; Sim.issue(S, 0, R.ids, { kind: 'attack', tid: prey[0].id }); } }
   },
   'first-chance trebuchet': S => rush(S, 'trebuchet'), 'early army rush': S => rush(S, null),
+  'market first': S => { if (!S.markets[0]) { Sim.train(S, 0, 'market'); if (S.t < 60) return; } AI.run(S, 0); },
+  'few farmers, buys food': S => { const p = S.sides[0]; if (S.t > 20 && !S.markets[0]) Sim.train(S, 0, 'market'); if (p.food < 70 && p.gold > 90) Sim.train(S, 0, 'buy'); const cap = Sim.farmCap; Sim.farmCap = () => 1; AI.run(S, 0); Sim.farmCap = cap; },
+  'grows food to sell': S => { const p = S.sides[0]; if (!S.markets[0] && S.t > 60) Sim.train(S, 0, 'market'); if (Sim.farmersOf(S, 0).length < Sim.farmCap(S, 0)) Sim.train(S, 0, 'farmer'); if (p.food > 150) Sim.train(S, 0, 'sell'); AI.run(S, 0); },
   'farm first': S => { if (S.t < 150 && Sim.farmersOf(S, 0).length < Sim.farmCap(S, 0)) { Sim.train(S, 0, 'farmer'); if (Sim.farmersOf(S, 0).length < 4) S.sides[0].ai.want = 'knight'; } AI.run(S, 0); }
 };
 function rush(S, engine) {                            // everything at the castle, king close behind
