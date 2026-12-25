@@ -40,12 +40,17 @@
     };
     for (const id in ai.told) if (!mine.some(u => u.id == id) && !farmers.some(u => u.id == id)) delete ai.told[id];
 
-    // Farmers run from soldiers, and go back to a safe field afterwards.
+    // Workers run from soldiers, and go back to a safe place to work afterwards.
     for (const u of farmers) {
       if (near(u, theirs, [70, 95, 110][level]).length) { if (dist(u, keep) > 90) tell([u], { kind: 'back' }, 'flee', 3); continue; }
-      if (u.field >= 0 || u.path.length) continue;
-      const bad = new Set(); Sim.FIELDS.forEach((f, i) => { if (near(f, theirs, 170).length) bad.add(i); });
-      const i = Sim.freeField(S, side, keep.x, keep.y, 430, u, bad); if (i >= 0) tell([u], { kind: 'go', x: Sim.FIELDS[i].x, y: Sim.FIELDS[i].y }, 'farm' + i, 8);
+      if (u.path.length) continue;
+      // Plenty stored: dig for gold. Running low: back to the fields.
+      const F = Sim.FIELDS, digging = u.field >= 0 && F[u.field].gold, rate = Sim.income(S, side).food;
+      const poor = me.food < 60 || me.food < 120 && rate < -0.4, rich = !poor && me.food > (q === 0 ? 110 : 150) && rate > -0.9;
+      if (u.field >= 0 && !(digging ? poor : rich) || S.t < (u.shift || 0)) continue;
+      const pick = gold => { const bad = new Set(); F.forEach((f, i) => { if (!!f.gold !== gold || near(f, theirs, 170).length) bad.add(i); }); return Sim.freeField(S, side, keep.x, keep.y, 430, u, bad); };
+      let i = pick(rich); if (i < 0 && u.field < 0) i = pick(!rich);
+      if (i >= 0) { u.shift = S.t + 25; tell([u], { kind: 'go', x: F[i].x, y: F[i].y }, 'work' + i + (S.t / 25 | 0), 3); }
     }
 
     // Get off the ice before it breaks.
@@ -77,7 +82,7 @@
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);
       const foesNear = us.length ? near(center(us), theirs, 170) : [];
-      if (!us.length || !goal || sum(us) < w.start * 0.45 || sum(us) < sum(foesNear) * 0.5 || (iceSoon && w.kind !== 'village')) {
+      if (!us.length || !goal || sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5 || (iceSoon && w.kind !== 'village')) {
         tell(us, { kind: 'back' }, 'home'); ai.wave = null; ai.rest = S.t + [80, 42, 26][level];
       } else {
         us.forEach(u => free.delete(u));
@@ -101,7 +106,7 @@
         const enemyHolds = S.villages.filter(v => v.owner >= 0 && Sim.foes(v.owner, side)).length;
         // Two on two: join an ally who is already at the walls, and go for the same castle.
         const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
-        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.6 + 1.5 || enemyHolds === 0 || (late && strong > rival * 1.35 + 1) || joint || (four && late && strong > rival * 1.1));
+        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.25 + 0.6 || enemyHolds === 0 || (late && strong > rival * 1.0 + 0.3) || joint || (four && late && strong > rival * 1.1));
         if (siege) for (const u of engines) pool.push(u);
         const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
@@ -121,11 +126,11 @@
     for (const v of watch) {
       if (free.size < 2) break;
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0];
-      tell([us], { kind: 'go', x: v.x, y: v.y + 10 }, 'watch' + v.i, 25); free.delete(us);
+      tell([us], { kind: 'go', x: v.x, y: v.y + dir * 8 }, 'watch' + v.i, 25); free.delete(us);
     }
     for (const u of [...free]) if (u.hp < u.max * 0.7 && u.type !== 'trebuchet') {           // the wounded rest at the nearest safe village
       const v = S.villages.filter(v => v.owner >= 0 && !Sim.foes(v.owner, side) && !near(v, theirs, 150).length).sort((a, b) => dist(a, u) - dist(b, u))[0];
-      if (v) { if (dist(u, v) > 42) tell([u], { kind: 'go', x: v.x, y: v.y + 8 }, 'rest' + v.i, 8); free.delete(u); }
+      if (v) { if (dist(u, v) > 42) tell([u], { kind: 'go', x: v.x, y: v.y + dir * 8 }, 'rest' + v.i, 8); free.delete(u); }
     }
     const idle = [...free].filter(u => dist(u, keep) > 170);
     if (idle.length) tell(idle, { kind: 'back' }, 'home', 20);

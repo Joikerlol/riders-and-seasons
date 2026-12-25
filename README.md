@@ -11,9 +11,10 @@ Play it at https://joikerlol.github.io/riders-and-seasons/
 To run it yourself, open `index.html` through any web server, for example `python3 -m http.server` in this folder. There is nothing to build or install.
 
 - Tap a squad, then tap where it should go. Drag to look around and pinch to zoom.
-- Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way. Farmers never need a rider.
+- Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way. Workers never need a rider.
 - Spearmen beat knights, knights beat archers, archers beat spearmen.
-- Farmers working in fields grow all your food. The season multiplies the harvest: spring 2x, summer and autumn 1x, winter 0.5x. They cannot fight.
+- Workers either grow food in fields or dig gold at your mine near the river, and can switch at any time. The season multiplies the harvest (spring 2x, summer and autumn 1x, winter 0.5x) but not the mine. They cannot fight.
+- The side holding fewer villages earns extra gold until it catches up.
 - Squads heal only inside a village of their own team. A king resting at his castle is inside it: nobody can touch him there while it stands, his orders still carry, and it is the only place he heals.
 - Any squad can build a scout tower (80 gold, two at most) where it stands. Troops near it obey at once, riders to squads beyond it start there, and it warns of enemies. Rivals can burn it.
 - Every soldier can damage a castle, slowly. Squads ordered to attack a building ignore the king and keep striking it.

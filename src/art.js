@@ -102,6 +102,18 @@
     box(g, 10, 16, 9, 12, '#2a1b2e'); box(g, 11, 17, 7, 9, t.T); box(g, 11, 17, 7, 2, t.L); box(g, 13, 20, 3, 3, BASE.g); box(g, 11, 26, 2, 1, t.T); box(g, 16, 26, 2, 1, t.t);
     box(g, 10, 9, 9, 5, '#2a1b2e'); box(g, 11, 10, 7, 3, '#8d8790'); if (snow) box(g, 4, 12, 5, 2, '#fff'), box(g, 20, 12, 5, 2, '#fff'); return c;
   }
+  function mineArt(snow) {                    // a rocky mound with a timbered way in, and gold in the stone
+    const c = canvas(58, 44), g = c.getContext('2d'), hump = [[29, 22, 21], [14, 29, 13], [45, 30, 12]], inside = (x, y, d) => y < 41 && hump.some(h => Math.hypot(x - h[0], (y - h[1]) * 1.15) < h[2] + d);
+    box(g, 2, 39, 54, 4, 'rgba(30,20,40,.28)');
+    for (let y = 0; y < 44; y++) for (let x = 0; x < 58; x++) {
+      if (!inside(x, y, 0)) { if (inside(x, y, 1)) box(g, x, y, 1, 1, '#2a1b2e'); continue; }
+      const n = Sim.noise(x / 5 + 3, y / 4), l = (x - 29) * 0.4 + (y - 20) + (n - 0.5) * 22; box(g, x, y, 1, 1, snow && y < 13 + n * 9 ? (l < -4 ? '#fff' : '#d9e5f2') : l < -7 ? '#b9b1b4' : l < 6 ? '#8f8790' : '#6b6470');
+    }
+    for (const [x, y] of [[13, 24], [40, 18], [46, 29], [22, 9], [8, 32], [35, 11], [50, 35]]) { box(g, x, y, 4, 3, '#2a1b2e'); box(g, x + 1, y, 2, 2, '#f0bd55'); box(g, x + 1, y, 1, 1, '#fff6b0'); }
+    box(g, 20, 21, 18, 20, '#2a1b2e'); box(g, 22, 24, 14, 17, '#1a1020'); for (const x of [20, 35]) { box(g, x, 22, 3, 19, '#7a4c2c'); box(g, x, 22, 1, 19, '#b98a55'); } box(g, 18, 19, 22, 5, '#2a1b2e'); box(g, 19, 20, 20, 3, '#9c6a3c'); box(g, 19, 20, 20, 1, '#d2a955');
+    box(g, 25, 33, 9, 7, '#2a1b2e'); box(g, 26, 35, 7, 3, '#7f7886'); for (const [x, y] of [[26, 33], [28, 32], [30, 33]]) { box(g, x, y, 2, 2, '#f0bd55'); box(g, x, y, 1, 1, '#fff6b0'); } box(g, 26, 39, 2, 2, '#c9c4c2'); box(g, 31, 39, 2, 2, '#c9c4c2');
+    return c;
+  }
   function frameArt() {                       // the bare posts while it goes up
     const c = canvas(50, 40), g = c.getContext('2d'); box(g, 2, 35, 46, 4, 'rgba(30,20,40,.28)');
     for (const [x, y, h] of [[5, 16, 21], [25, 16, 21], [44, 9, 22], [26, 9, 8]]) { box(g, x, y, 4, h, '#2a1b2e'); box(g, x + 1, y + 1, 2, h - 2, '#b98a55'); }
@@ -216,6 +228,7 @@
     }
     // the fixed fields that farmers work
     for (const f of Sim.FIELDS) {
+      if (f.gold) { for (let i = 0; i < 150; i++) { const a = hash(i, f.x) * 6.283, d = Math.sqrt(hash(i, f.y)) * 17; box(g, f.x + Math.cos(a) * d | 0, f.y - 4 + Math.sin(a) * d * 0.6 | 0, 2, 1, ['#8f7a6a', '#7a6658', '#a9998a'][i % 3]); } continue; }   // trodden rubble before the mine
       const x = f.x - 14 | 0, y = f.y - 17 | 0, F = FIELD[q];
       box(g, x - 1, y - 1, 30, 36, 'rgba(40,25,30,.35)');
       for (let r = 0; r < 34; r++) for (let i = 0; i < 28; i++) { const z = hash(i + x, r + y); box(g, x + i, y + r, 1, 1, r % 4 === 3 ? F[1] : z > 0.8 ? F[2] : F[0]); }
@@ -236,5 +249,5 @@
   }
 
   root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, prepare, LAND, WATER, box,
-    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), towers: [0, 1, 2, 3].map(s => [towerArt(s, false), towerArt(s, true)]), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), mine: [mineArt(false), mineArt(true)], towers: [0, 1, 2, 3].map(s => [towerArt(s, false), towerArt(s, true)]), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
 })(self);

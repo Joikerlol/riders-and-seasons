@@ -49,7 +49,7 @@ function report(matches, map) {
   console.log(`${matches} ${map} matches: ${m[0]} to ${m[m.length - 1]} min, median ${m[m.length >> 1]}; south won ${rows.filter(r => r.winner === 'south').length}; decided by`, JSON.stringify(by));
   console.log('unit        raised/match  lost %   gold destroyed per gold spent   castle damage/match');
   for (const k of KINDS) { const h = hurt[k] || { value: 0, keep: 0, farm: 0 }, n = made[k] || 0; console.log(k.padEnd(11), pad((n / matches).toFixed(1), 12), pad(n ? Math.round((lost[k] || 0) / n * 100) + '%' : '-', 8), pad(n ? (h.value / (n * cost(k))).toFixed(2) : Math.round(h.value / matches) + ' gold/match', 24), pad(Math.round(h.keep / matches), 28)); }
-  console.log('farmers     raised/match', ((made.farmer || 0) / matches).toFixed(1), ' killed/match', ((lost.farmer || 0) / matches).toFixed(1));
+  console.log('workers     raised/match', ((made.farmer || 0) / matches).toFixed(1), ' killed/match', ((lost.farmer || 0) / matches).toFixed(1));
 }
 
 // Both armies cost the same and meet in the open. Shows how much of the winner is left.

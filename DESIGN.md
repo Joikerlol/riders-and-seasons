@@ -38,8 +38,10 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 
 ## Food and siege
 
-- All food comes from farmers, a unit you command like any other, except that they obey from anywhere without a rider. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
-- Each side can lead 2 teams of farmers, plus 1 for every village it holds.
+- All food comes from workers, a unit you command like any other, except that they obey from anywhere without a rider. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
+- Each player has a gold mine near the river with room for two teams of workers. A team digs 18 gold a minute in any season, so the natural rhythm is to farm in spring and mine in winter. In the code, workers are still called `farmer`.
+- Each player can lead 2 teams of workers, plus 1 for every village held.
+- Early leads used to decide matches: the side ahead on villages at 4 minutes won 96% of simulated games. Villages now pay less and the castle more, and the side behind earns extra gold for every village it trails by.
 - Every soldier can damage a castle, but its archers make that costly. Trebuchets are the safe way.
 - A market is bought during the match, not given at the start, so it is a choice against raising squads. It stands at a fixed spot beside the castle, takes 15 seconds to build and can be burned. 50 gold buys 32 food, or 50 food sells for 22 gold. Each deal makes the next one about 12% worse, and prices recover over time, so it covers shortages but never replaces farmers.
 - The trebuchet is the most expensive unit, available from summer so nobody wins by a spring rush. It is slow, must stand still to set up, outranges a castle and only strikes castles.

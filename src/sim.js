@@ -15,23 +15,25 @@
 
   const TYPES = {
     spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 60,  food: 15, power: 1,
-              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 0.8, farmer: 1.5, trebuchet: 1.3, market: 1 } },
+              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1.1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
-              vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.2, farmer: 1.3, trebuchet: 0.4, market: 0.4 } },
+              vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.27, farmer: 1.3, trebuchet: 0.4, market: 0.4 } },
     knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
-              vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.65, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
+              vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.9, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
     // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
     // from: the first season it can be built in (1 is summer), so nobody wins by a spring rush.
-    trebuchet: { name: 'Trebuchet', men: 1, hp: 75, dps: 10, speed: 15, range: 140, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
-    farmer: { name: 'Farmers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
+    trebuchet: { name: 'Trebuchet', men: 1, hp: 75, dps: 8.5, speed: 15, range: 140, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
+    farmer: { name: 'Workers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
     king:   { name: 'King',     men: 1,  hp: 180, dps: 4.5,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
   };
-  const KEEP_HP = 1400, KEEP_RANGE = 108, KEEP_DPS = 8;
+  const KEEP_HP = 1150, KEEP_RANGE = 108, KEEP_DPS = 5.5;
   // All food comes from farmers at work in a field. The season multiplies it.
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
   const EAT = 0.2;                             // per squad per second
-  const GOLD_KEEP = 0.72, GOLD_VILLAGE = 0.3;
+  // Gold per second: from the castle, from each village, from each team of workers
+  // in the mine whatever the season, and for each village a side is behind.
+  const GOLD_KEEP = 0.9, GOLD_VILLAGE = 0.2, GOLD_MINE = 0.3, GOLD_BEHIND = 0.08;
 
   // A market stands at a fixed spot beside the castle. It must be bought, takes
   // a while to go up, and rivals can burn it. Each deal makes the next one
@@ -50,12 +52,12 @@
   // or both are odd.
   const MAPS = {
     duel: { W: 36, H: 60, players: 2, bridges: [17], fords: [5, 29], wave: [0.28, 2.2],
-      keeps: [[17.5, 52]], homes: [0],
+      keeps: [[17.5, 52]], homes: [0], mines: [[23, 37]],
       villages: [['Ashby', 8, 45], ['Oakham', 27, 42], ['Millbrook', 12, 35]], north: ['Thorne', 'Westerly', 'Fenwick'],
       roads: [[[17.5, 53], [17.5, 47], [17.5, 40], [17.5, 29.5]], [[17.5, 48], [13, 47], [8, 46]], [[17.5, 45], [22, 44], [27, 43]],
         [[17.5, 38], [15, 37], [12, 36]], [[8, 46], [5.5, 41], [5.5, 29.5]], [[27, 43], [29.5, 38], [29.5, 29.5]]] },
     teams: { W: 56, H: 64, players: 4, bridges: [14, 40], fords: [4, 27, 50], wave: [0.225, 2],
-      keeps: [[14.5, 56], [40.5, 56]], homes: [0, 1],
+      keeps: [[14.5, 56], [40.5, 56]], homes: [0, 1], mines: [[9, 39], [46, 39]],
       villages: [['Ashby', 6, 48], ['Oakham', 49, 49], ['Kingsmead', 28, 52], ['Millbrook', 21, 41], ['Harrow', 34, 40]],
       north: ['Thorne', 'Westerly', 'Queensgate', 'Fenwick', 'Ravensby'],
       roads: [[[14.5, 57], [14.5, 50], [14.5, 42], [14.5, 31.5]], [[40.5, 57], [40.5, 50], [40.5, 42], [40.5, 31.5]],
@@ -87,7 +89,7 @@
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   }
   // The map in play. Only one is loaded at a time; load() swaps it.
-  let map = '', W, H, WW, WH, VILLAGES, KEEPS, ROADS, HOMES, BRIDGES, FORDS, FIELDS, PLOTS, grid, gs, from, shut;
+  let map = '', W, H, WW, WH, VILLAGES, KEEPS, ROADS, HOMES, BRIDGES, FORDS, FIELDS, PLOTS, MINES, grid, gs, from, shut;
   const built = {};
   const riverY = x => H / 2 - 0.5 + M.wave[1] * Math.sin((x - W / 2 + 0.5) * M.wave[0]);   // in tiles
   let M = null;
@@ -98,7 +100,9 @@
     KEEPS = []; for (const k of M.keeps) KEEPS.push({ tx: k[0], ty: k[1] }, { tx: W - 1 - k[0], ty: H - 1 - k[1] });
     VILLAGES = M.villages.map(v => ({ name: v[0], tx: v[1], ty: v[2] })).concat(M.villages.map((v, i) => ({ name: M.north[i], tx: W - 1 - v[1], ty: H - 1 - v[2] })));
     HOMES = []; for (const h of M.homes) HOMES.push(h, h + M.villages.length);
-    ROADS = M.roads.concat(M.roads.map(l => l.map(turn))); BRIDGES = M.bridges; FORDS = M.fords; FIELDS = fields();
+    ROADS = M.roads.concat(M.roads.map(l => l.map(turn))); BRIDGES = M.bridges; FORDS = M.fords;
+    MINES = []; M.mines.forEach((m, i) => { const x = (m[0] + 0.5) * T, y = (m[1] + 0.5) * T; MINES.push({ x, y, side: i * 2 }, { x: WW - x, y: WH - y, side: i * 2 + 1 }); });
+    FIELDS = fields();
     PLOTS = []; for (const k of M.keeps) { const x = (k[0] + 0.5) * T + (k[0] < W / 2 ? -112 : 112), y = (k[1] + 0.5) * T + 14; PLOTS.push({ x, y }, { x: WW - x, y: WH - y }); }
     gs = new Float32Array(W * H); from = new Int32Array(W * H); shut = new Uint8Array(W * H);
     grid = built[name] || (built[name] = build()); return api;
@@ -112,6 +116,7 @@
       l.push({ x: (v.tx + 0.5) * T + s * 44, y: (v.ty + 0.5) * T - 4, v: i }, { x: WW - (v.tx + 0.5) * T - s * 44, y: WH - (v.ty + 0.5) * T + 4, v: i + half });
     }
     for (const k of KEEPS) for (const s of [-1, 1]) l.push({ x: (k.tx + 0.5) * T + s * 70, y: (k.ty + 0.5) * T, v: -1 });
+    for (const m of MINES) for (const s of [-1, 1]) l.push({ x: m.x + s * 21, y: m.y + 17, v: -1, gold: true, side: m.side });     // two teams fit in front of each mine
     return l;
   }
   function build() {
@@ -134,6 +139,7 @@
     }
     for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y) * W + Math.floor(k.tx) - 1 + x] = WALL;
     for (const v of VILLAGES) for (let x = -1; x <= 1; x++) grid[(v.ty - 2) * W + v.tx + x] = WALL;
+    for (const m of MINES) for (const x of [-0.5, 0.5]) grid[Math.floor((m.y - 6) / T) * W + Math.floor(m.x / T + x)] = WALL;
     return grid;
   }
 
@@ -236,7 +242,7 @@
   function newMatch(opts) {
     opts = opts || {}; load(opts.map || 'duel');
     const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
-    const S = { v: 4, map, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
+    const S = { v: 5, map, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
@@ -274,10 +280,12 @@
   const powerOf = u => TYPES[u.type].power * u.hp / u.max;
   function income(S, s) {
     const q = seasonAt(S.t), o = owned(S, s), n = squadsOf(S, s).length;
-    return { gold: GOLD_KEEP + GOLD_VILLAGE * o, food: HARVEST * SEASON_FOOD[q] * farmersOf(S, s).filter(u => u.work >= 1).length - EAT * n };
+    const busy = farmersOf(S, s).filter(u => u.work >= 1), dig = busy.filter(u => FIELDS[u.field] && FIELDS[u.field].gold).length;
+    const behind = Math.max(0, teamOwns(S, s ^ 1) - teamOwns(S, s)) / (S.sides.length / 2);
+    return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig + GOLD_BEHIND * behind, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) - EAT * n };
   }
   const near2 = (S, side, x, y, d) => S.units.some(u => foes(u.side, side) && u.type !== 'farmer' && Math.hypot(u.x - x, u.y - y) < d);
-  function mayFarm(S, side, f) { const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
+  function mayFarm(S, side, f) { if (f.gold) return !foes(f.side, side); const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
   const taken = (S, i, but) => S.units.some(u => u.type === 'farmer' && u !== but && (u.field === i || u.mode === 'go' && Math.hypot(u.gx - FIELDS[i].x, u.gy - FIELDS[i].y) < 10));
   function freeField(S, side, x, y, reach, but, skip) {       // the nearest field these farmers could work
     let best = -1, bd = reach;
@@ -304,7 +312,7 @@
     return S.over || p.out || p.gold < d.cost ? 'gold' : (type === 'farmer' ? farmersOf(S, side).length >= farmCap(S, side) : squadsOf(S, side).length >= capOf(S, side)) ? (type === 'farmer' ? 'farms' : 'cap') : p.food < d.food ? 'food' : null;
   }
   function toField(S, u, k) {                 // new farmers set off for the nearest safe field on their own
-    const unsafe = new Set(); FIELDS.forEach((f, i) => { if (near2(S, u.side, f.x, f.y, 130)) unsafe.add(i); });
+    const unsafe = new Set(); FIELDS.forEach((f, i) => { if (f.gold || near2(S, u.side, f.x, f.y, 130)) unsafe.add(i); });
     const i = freeField(S, u.side, k.x, k.y, 420, u, unsafe); if (i < 0) return;
     u.mode = 'go'; u.gx = FIELDS[i].x; u.gy = FIELDS[i].y; u.path = findPath(u.x, u.y, u.gx, u.gy, S.river);
   }
@@ -563,7 +571,7 @@
     // Squads that are not already fighting cut down riders who pass too close.
     for (const u of S.units) if (foes(u.side, r.side) && !u.fight && u.hp > 0 && u.type !== 'farmer') {
       const d = dist(u, r);
-      if (u.type === 'archer' ? d < 62 : d < 27) { r.hp -= (u.type === 'archer' ? 10 : 42) * dt; r.by = u.id; }
+      if (u.type === 'archer' ? d < 80 : d < 42) { r.hp -= (u.type === 'archer' ? 10 : 42) * dt; r.by = u.id; }
     }
     if (r.hp <= 0) return;
     const king = kingOf(S, r.side); if (!king) return;
@@ -633,7 +641,7 @@
   const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
-  for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS })) Object.defineProperty(api, k, { get, enumerable: true });
+  for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });
   load('duel');
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);
