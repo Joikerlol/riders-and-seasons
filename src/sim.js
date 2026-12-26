@@ -483,6 +483,11 @@
     u.look = 0.3;
     const d = TYPES[u.type];
     if (u.mode === 'back' || u.calm > 0) { u.foe = 0; return; }
+    if (u.type === 'king') {                  // he never picks a fight himself: only a charge he was ordered into
+      const t = u.mode === 'attack' ? entity(S, u.tid) : null;
+      if (u.mode === 'attack' && (!t || t.inside)) { u.mode = 'hold'; u.tid = 0; u.gx = u.x; u.gy = u.y; u.path = []; }
+      u.foe = t && !t.inside ? t.id : 0; return;
+    }
     if (u.mode === 'attack') {
       let t = entity(S, u.tid);
       if (t && t.inside) { t = S.keeps[t.side]; u.tid = t.id; }       // he is behind his walls: go for the walls
