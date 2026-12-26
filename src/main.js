@@ -42,8 +42,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     cam.s = clamp(cam.s, Math.max(1, Math.round(0.95 * dpr)), Math.round(3.4 * dpr));
     vw = w * dpr / cam.s; vh = h * dpr / cam.s;
     const bw = Math.ceil(vw) + 2, bh = Math.ceil(vh) + 2;
-    if (view.width !== bw || view.height !== bh) { view.width = bw; view.height = bh; }
+    const wipe = view.width !== bw || view.height !== bh; if (wipe) { view.width = bw; view.height = bh; }
     view.style.width = bw * cam.s / dpr + 'px'; view.style.height = bh * cam.s / dpr + 'px';
+    if (wipe && last && S && mode !== 'title') { frameCam(0); draw(0); }      // resizing empties the canvas, so fill it before the phone shows it
   }
   if (self.ResizeObserver) new ResizeObserver(size).observe(stage);
   addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 300));
@@ -353,12 +354,12 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       : t < Sim.FREEZE ? ['Harvest ×½. The river freezes in', Sim.FREEZE] : t < Sim.THAW ? ['Harvest ×½. Cross the ice before it breaks in', Sim.THAW] : ['Most villages wins. The year ends in', Sim.YEAR];
     put($('#when'), `${txt} <b>${mmss(at - t)}</b>`); $('#when').className = q === 3 && at - t < 45 ? 'warn' : '';
     const us = [Sim.kingOf(S, ME), ...Sim.squadsOf(S, ME), ...Sim.farmersOf(S, ME)].filter(Boolean), wait = pending();
-    const key = us.map(u => u.id + (sel.has(u.id) ? 's' : '')).join();
-    if (dirty || $('#chips')._k !== key) {
+    const key = ME + us.map(u => u.type + u.id).join();
+    if ($('#chips')._k !== key) {
       $('#chips')._k = key;
-      $('#chips').innerHTML = us.map(u => `<button data-id="${u.id | 0}" class="${sel.has(u.id) ? 'on' : ''}" aria-label="${TYPES[u.type].name}">${face[ME][u.type]}<span class="mark"></span><span class="bar"><i></i></span></button>`).join('') + (Sim.squadsOf(S, ME).length > 1 ? '<button data-id="all" aria-label="All soldiers">All</button>' : '');
+      $('#chips').innerHTML = us.map(u => `<button data-id="${u.id | 0}" aria-label="${TYPES[u.type].name}">${face[ME][u.type]}<span class="mark"></span><span class="bar"><i></i></span></button>`).join('') + (Sim.squadsOf(S, ME).length > 1 ? '<button data-id="all" aria-label="All soldiers">All</button>' : '');
     }
-    us.forEach((u, n) => { const b = $('#chips').children[n]; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.type === 'farmer' && u.work >= 1 ? img(job(u), 16) : u.cold ? img('cold', 16) : ''); });
+    us.forEach((u, n) => { const b = $('#chips').children[n], on = sel.has(u.id) ? 'on' : ''; if (b.className !== on) b.className = on; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.type === 'farmer' && u.work >= 1 ? img(job(u), 16) : u.cold ? img('cold', 16) : ''); });
     acts(p); dirty = false; tip();
   }
   const us0 = () => [...sel].some(i => Sim.entity(S, i)), stallImg = () => src['stall' + ME] || (src['stall' + ME] = `<img alt="" width="50" height="40" style="image-rendering:pixelated" src="${Art.markets[ME][0].toDataURL()}">`);
@@ -369,7 +370,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (us.length) {
       const soldiers = us.some(u => u !== king && u.type !== 'farmer'), only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && u.type !== 'farmer' && !Sim.inReach(S, ME, u)), from = u => Math.min(...Sim.posts(S, ME).map(p => Sim.dist(p, u)));
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Workers, ', only.type === 'farmer' && only.work >= 1 ? (digging(only) ? 'Mining gold, ' : 'Growing food, ') : 'Workers, ') : us.length + ' squads';
-      line = only === king ? (king.inside ? 'The king is safe inside. Tap where he should ride.' : 'The king: tap where he should ride. He heals only in the castle.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
+      line = only === king ? (king.inside ? 'The king is safe inside. Tap to send him out.' : king.fight ? `The king is fighting: he takes ${Math.round((Sim.KING_OPEN - 1) * 100)}% more harm!` : 'The king: tap where he should ride.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">${only === king ? 'Go inside' : 'Fall back'}<small>${only === king ? 'Safe in the castle' : 'To the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
     } else if (shop) {
       const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
@@ -517,7 +518,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 16, PROTO = 16, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 17, PROTO = 17, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {

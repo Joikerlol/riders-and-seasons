@@ -42,6 +42,8 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 - Each player has a gold mine near the river with room for two teams of workers. A team digs 18 gold a minute in any season, so the natural rhythm is to farm in spring and mine in winter. In the code, workers are still called `farmer`.
 - Each player can lead 2 teams of workers, plus 1 for every village held.
 - Early leads used to decide matches: the side ahead on villages at 4 minutes won 96% of simulated games. Villages now pay less and the castle more, and the side behind earns extra gold for every village it trails by.
+- The king has 90 health and takes 50% more harm while fighting, so any full squad beats him alone. Charging with him is a gamble.
+- A trebuchet has 40 health, so one squad that reaches it ends the siege within seconds. It needs guards.
 - Soldiers hit 25% harder within 260 map pixels of their own standing castle, so a lord who falls behind can still make a stand. In two on two only his own castle counts.
 - Spearmen cost 70 gold. At 60, an army of nothing but spearmen beat the normal computer 87% of the time.
 - Every soldier can damage a castle, but its archers make that costly. Trebuchets are the safe way.
