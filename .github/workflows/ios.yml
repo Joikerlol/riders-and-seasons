@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: macos-26-intel     # the Apple-silicon runners were often full; Intel ones build the same app
     timeout-minutes: 45
     permissions:
       contents: write        # only to post the screenshots on the ios-screens branch
@@ -75,7 +75,7 @@ jobs:
   upload:
     needs: test
     if: github.ref == 'refs/heads/ios-release'
-    runs-on: macos-26
+    runs-on: macos-26-intel     # the Apple-silicon runners were often full; Intel ones build the same app
     timeout-minutes: 45
     environment: app-store   # holds the Apple keys; limit it to the ios-release branch
     env:
