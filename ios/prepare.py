@@ -30,6 +30,7 @@ CSS = '''
 #game{padding:env(safe-area-inset-top) 0 max(env(safe-area-inset-bottom) - 12px,0px)}
 #title .card{padding-top:calc(env(safe-area-inset-top) + max(3vh,14px))}
 #title .go{padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#title small{font-size:12.5px}
 .sheet{padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px)}
 '''
 

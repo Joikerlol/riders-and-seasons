@@ -45,10 +45,15 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
             case .success(let value): text = "\(value)"
             case .failure(let error): text = "ERROR \(error)"
             }
-            let sheet = self.presentedViewController is UIActivityViewController
-            let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("result.txt")
-            try? "\(text) shareSheet=\(sheet)".write(to: file, atomically: true, encoding: .utf8)
+            self.report(text, tries: self.shares > 0 ? 60 : 0)
         }
+    }
+    private var shares = 0
+    private func report(_ text: String, tries: Int) {
+        let sheet = presentedViewController is UIActivityViewController
+        if !sheet && tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.report(text, tries: tries - 1) }; return }
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("result.txt")
+        try? "\(text) shares=\(shares) shareSheet=\(sheet) waited=\(shares > 0 ? 60 - tries : 0)".write(to: file, atomically: true, encoding: .utf8)
     }
     #endif
 
@@ -62,6 +67,9 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        #if DEBUG
+        shares += 1
+        #endif
         guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any], presentedViewController == nil else { return }
         var items: [Any] = []
         if let text = body["text"] as? String, !text.isEmpty { items.append(text) }

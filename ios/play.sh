@@ -23,7 +23,7 @@ ask() {   # name, what the answer must contain, script
   xcrun simctl terminate "$SIM" $ID_APP 2>/dev/null || true
   SIMCTL_CHILD_REIGN_TEST="const W=s=>new Promise(r=>setTimeout(r,s*1000)),Q=q=>document.querySelector(q),U=async(f,s)=>{for(let i=0;i<s*4&&!f();i++)await W(.25);return !!f()};$3" xcrun simctl launch "$SIM" $ID_APP > /dev/null
   for _ in $(seq 1 180); do [ -s "$box" ] && break; sleep 1; done
-  sleep 1; xcrun simctl io "$SIM" screenshot "shots/$1.png" > /dev/null 2>&1
+  sleep 6; xcrun simctl io "$SIM" screenshot "shots/$1.png" > /dev/null 2>&1
   local got; got=$(cat "$box" 2>/dev/null || echo "no answer"); echo "$1: $got"
   for want in $2; do [[ "$got" == *"$want"* ]] || { echo "::error::$1: expected $want"; FAILED=1; }; done
 }
@@ -31,5 +31,5 @@ FAILED=
 ask 1-title "fonts=true oops=false" "await U(()=>window.__game,30);await document.fonts.ready;await W(2);const f=[...document.fonts].filter(x=>x.status==='loaded').map(x=>x.family.replace(/\"/g,''));return 'fonts='+(f.some(x=>/Pixelify/.test(x))&&f.some(x=>/Jacquard/.test(x)))+' oops='+!Q('#oops').hidden+' size='+innerWidth+'x'+innerHeight+' card='+getComputedStyle(Q('#title .card')).paddingTop+' go='+getComputedStyle(Q('#title .go')).paddingBottom"
 ask 2-play "running=true saved=true oops=false" "await U(()=>window.__game,30);Q('#start').click();await W(9);const t=__game.S.t;return 'running='+(t>3)+' t='+t.toFixed(1)+' saved='+Object.keys(localStorage).some(k=>(localStorage[k]||'').length>2000)+' oops='+!Q('#oops').hidden"
 ask 3-resume "offered=true went_on=true" "await U(()=>window.__game,30);const o=!Q('#resume').hidden;Q('#resume').click();await W(3);__game.sel.add(Sim.kingOf(__game.S,0).id);await W(1);return 'offered='+o+' went_on='+(__game.S.t>5)+' t='+__game.S.t.toFixed(1)"
-ask 4-host "code=5 shareSheet=true" "await U(()=>window.__game,30);Q('#duel').click();Q('#host1').click();await U(()=>Q('#fcode').textContent.length>4,60);const c=Q('#fcode').textContent;Q('#invite').click();await W(4);return 'code='+c.length+' status='+Q('#fstat').textContent"
+ask 4-host "code=5 shareSheet=true" "await U(()=>window.__game,30);Q('#duel').click();Q('#host1').click();await U(()=>Q('#fcode').textContent.length>4,60);const c=Q('#fcode').textContent;let e='none';try{Q('#invite').click()}catch(x){e=x.message}await W(4);return 'code='+c.length+' problem='+e+' origin='+location.origin+' status='+Q('#fstat').textContent"
 [ -z "$FAILED" ]
