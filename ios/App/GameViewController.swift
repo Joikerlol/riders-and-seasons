@@ -35,6 +35,23 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         web.load(URLRequest(url: Self.start))
     }
 
+    #if DEBUG
+    // Test builds only: run a script inside the page and leave its answer where the build job can read it.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let script = ProcessInfo.processInfo.environment["REIGN_TEST"], !script.isEmpty else { return }
+        webView.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
+            let text: String
+            switch result {
+            case .success(let value): text = "\(value)"
+            case .failure(let error): text = "ERROR \(error)"
+            }
+            let sheet = self.presentedViewController is UIActivityViewController
+            let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("result.txt")
+            try? "\(text) shareSheet=\(sheet)".write(to: file, atomically: true, encoding: .utf8)
+        }
+    }
+    #endif
+
     // iOS may close the page's process to free memory. The match is saved, so load it again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.load(URLRequest(url: Self.start)) }
 

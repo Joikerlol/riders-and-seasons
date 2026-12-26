@@ -33,35 +33,8 @@ jobs:
           du -sh "$APP"; ls "$APP" "$APP/web"
           /usr/libexec/PlistBuddy -c Print "$APP/Info.plist" | grep -E 'BundleIdentifier|ShortVersion|BundleVersion|MinimumOS|DTSDKName|DTXcode |IconName|Encryption'
       - name: Play it on a simulated iPhone
-        run: |
-          set -o pipefail
-          read -r ID NAME < <(xcrun simctl list devices available -j | python3 -c "
-          import json,sys,re
-          d=json.load(sys.stdin)['devices'];c=[]
-          for r,l in d.items():
-              m=re.search(r'iOS-(\d+)-(\d+)',r)
-              for x in l:
-                  n=re.match(r'iPhone (\d+) Pro Max',x['name'])
-                  if m and n:c.append((int(m[1]),int(m[2]),int(n[1]),x['udid'],x['name']))
-          b=max(c);print(b[3],b[4],'on iOS',f'{b[0]}.{b[1]}')")
-          echo "Using $NAME"
-          xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b > /dev/null
-          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-          xcodebuild test -project ios/Reign.xcodeproj -scheme Reign -destination "id=$ID" -derivedDataPath build/sim \
-            -resultBundlePath build/test.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log | grep -E "Test Case|error:|failed|SUCCEEDED|FAILED|no button|no share"
-      - name: Collect screenshots
-        if: always()
-        run: |
-          mkdir -p shots && xcrun xcresulttool export attachments --path build/test.xcresult --output-path raw || exit 0
-          python3 - <<'PY'
-          import json,shutil,re
-          for t in json.load(open('raw/manifest.json')):
-              for a in t.get('attachments',[]):
-                  n=a.get('suggestedHumanReadableName') or a['exportedFileName']
-                  n=re.sub(r'_\d+_[0-9A-F-]{36}','',n)
-                  if n.endswith(('.png','.jpg','.jpeg','.heic')): shutil.copy('raw/'+a['exportedFileName'],'shots/'+re.sub(r'[^\w.\-]','_',n)); print(n)
-          PY
-          ls -la shots
+        timeout-minutes: 30
+        run: bash ios/play.sh
       - name: Post screenshots
         if: always()
         run: |
