@@ -33,8 +33,8 @@ Never put these in a file, an issue or a chat. This repository is public.
 - **Relays.** Friend matches use free public MQTT brokers that their owners offer for testing, not for production, and anyone can read what passes through. Move to a relay of our own first.
 - **Versions.** The app carries its own copy of the game. When the web game's `PROTO` changes, app and web players cannot meet until the app is updated too.
 - **App Store Connect** also needs a privacy policy address, a support address, the privacy and age-rating answers, a description, and screenshots.
-- Raise `MARKETING_VERSION` in `project.yml` for each release. Build numbers rise by themselves.
+- Raise `MARKETING_VERSION` in the Xcode project for each release. Build numbers rise by themselves.
 
 ## Build it on a Mac
 
-`python3 ios/prepare.py && cd ios && xcodegen && open Reign.xcodeproj`
+`python3 ios/prepare.py && open ios/Reign.xcodeproj`

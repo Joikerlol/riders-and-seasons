@@ -1,0 +1,37 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A10000000000000000000004 /* web in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003; };
+		A10000000000000000000003 /* the game, copied here by prepare.py */ = {isa = PBXFileReference; lastKnownFileType = folder; path = web; sourceTree = "<group>"; };
+		A10000000000000000000005 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Reign.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReignUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000001 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		A10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		A10000000000000000000008 = {isa = PBXGroup; children = (A10000000000000000000001, A10000000000000000000002, A10000000000000000000003, A10000000000000000000009); sourceTree = "<group>"; };
+		A10000000000000000000009 = {isa = PBXGroup; children = (A10000000000000000000005, A10000000000000000000006); name = Products; sourceTree = "<group>"; };
+		A1000000000000000000000A = {isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000015; buildPhases = (A1000000000000000000000C, A1000000000000000000000D, A1000000000000000000000E); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000001); name = Reign; productName = Reign; productReference = A10000000000000000000005; productType = "com.apple.product-type.application"; };
+		A1000000000000000000000B = {isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000016; buildPhases = (A1000000000000000000000F, A10000000000000000000010, A10000000000000000000011); buildRules = (); dependencies = (A10000000000000000000012); fileSystemSynchronizedGroups = (A10000000000000000000002); name = ReignUITests; productName = ReignUITests; productReference = A10000000000000000000006; productType = "com.apple.product-type.bundle.ui-testing"; };
+		A10000000000000000000012 = {isa = PBXTargetDependency; target = A1000000000000000000000A; targetProxy = A10000000000000000000013; };
+		A10000000000000000000013 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000007; proxyType = 1; remoteGlobalIDString = A1000000000000000000000A; remoteInfo = Reign; };
+		A10000000000000000000007 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = {A1000000000000000000000A = {CreatedOnToolsVersion = 26.0; }; A1000000000000000000000B = {CreatedOnToolsVersion = 26.0; TestTargetID = A1000000000000000000000A; }; }; }; buildConfigurationList = A10000000000000000000014; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = A10000000000000000000008; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = A10000000000000000000009; projectDirPath = ""; projectRoot = ""; targets = (A1000000000000000000000A, A1000000000000000000000B); };
+		A1000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A1000000000000000000000D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A1000000000000000000000E = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000004); runOnlyForDeploymentPostprocessing = 0; };
+		A1000000000000000000000F = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000010 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000011 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000028 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CURRENT_PROJECT_VERSION = 1; IOS_BUNDLE_ID = com.joikerlol.ayeartoreign; IPHONEOS_DEPLOYMENT_TARGET = 15.0; MARKETING_VERSION = 1.0.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; ENABLE_USER_SCRIPT_SANDBOXING = YES;DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; GCC_OPTIMIZATION_LEVEL = 0; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; name = Debug; };
+		A10000000000000000000029 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CURRENT_PROJECT_VERSION = 1; IOS_BUNDLE_ID = com.joikerlol.ayeartoreign; IPHONEOS_DEPLOYMENT_TARGET = 15.0; MARKETING_VERSION = 1.0.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; ENABLE_USER_SCRIPT_SANDBOXING = YES;DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; VALIDATE_PRODUCT = YES;}; name = Release; };
+		A1000000000000000000002A = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = "$(IOS_BUNDLE_ID)"; PRODUCT_NAME = "$(TARGET_NAME)";}; name = Debug; };
+		A1000000000000000000002B = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = "$(IOS_BUNDLE_ID)"; PRODUCT_NAME = "$(TARGET_NAME)";}; name = Release; };
+		A1000000000000000000002C = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = "$(IOS_BUNDLE_ID).uitests"; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = Reign;}; name = Debug; };
+		A1000000000000000000002D = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = "$(IOS_BUNDLE_ID).uitests"; PRODUCT_NAME = "$(TARGET_NAME)"; TEST_TARGET_NAME = Reign;}; name = Release; };
+		A10000000000000000000014 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000028, A10000000000000000000029); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A10000000000000000000015 = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000002A, A1000000000000000000002B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A10000000000000000000016 = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000002C, A1000000000000000000002D); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = A10000000000000000000007;
+}
