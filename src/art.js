@@ -4,7 +4,7 @@
   const Sim = root.Sim, { T } = Sim;
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-  const BASE = { k: '#2a1b2e', s: '#e8b48a', m: '#b9c0cf', M: '#e6eaf2', w: '#f2efe6', b: '#7a4c2c', B: '#9c6a3c', g: '#e9b44c', G: '#fbe08a', h: '#8a5636', H: '#6a3f2a', y: '#d9c39a' };
+  const BASE = { k: '#2a1b2e', s: '#e8b48a', m: '#b9c0cf', M: '#e6eaf2', w: '#f2efe6', b: '#7a4c2c', B: '#9c6a3c', g: '#e9b44c', G: '#fbe08a', h: '#8a5636', H: '#6a3f2a', y: '#d9c39a', l: '#a8713f', D: '#6f4526', r: '#f2efe6', S: '#8f97a8' };
   const TEAM = [{ T: '#3f74d8', t: '#274a9c', L: '#84aaf2' }, { T: '#d8473a', t: '#932a30', L: '#f29078' },
     { T: '#2fb3b8', t: '#1a7480', L: '#92e8e2' }, { T: '#ee9a2e', t: '#a85a1c', L: '#ffd083' }];   // blue, red, teal, orange
 
@@ -18,10 +18,11 @@
   }
 
   const LEGS = [['..kbkbk....', '..kbkbk....', '..kk.kk....'], ['..kbbk.....', '.kbkkbk....', '.kk..kk....']];
+  const STRIDE = [['.kbk.kbk', '.kbk.kbk', '.kkk.kkk'], ['.kbbkbk.', 'kbk..kbk', 'kkk..kkk']];
   const BODY = {
     farmer: ['..gGGg.....', '.gGGGGg.mm.', 'gggggggg.b.', '..kssk...b.', '..kssk..kb.', '.kTwTTk.sb.', 'kTTwTTtskb.', 'kTTwwTtkkb.', '.kTTTtk..b.', '.kTttk...b.', '.kttttk..b.'],
-    spear: ['..kkk....w.', '.kmmMk...m.', '.kmmmk...b.', '.kkssk...b.', '..kssk...b.', '.kTTTTk..b.', 'kTLTTTtkkb.', 'kTTTTTtssb.', 'kTgTTttkkb.', '.kTTttk..b.', '.kttttk..b.'],
-    archer: ['...kk......', '..kTTk..k..', '.kTTTTk.bk.', '.kTkssk..bk', '..kkssk..wb', '.kkTTTkkkwb', 'kgkLTTtsswb', 'kgkTTTtkkwb', 'kgkTTttk.bk', '.kkTttk.bk.', '..kttk..k..']
+    spear: ['.........w..', '.........wM.', '.........wM.', '..kkkk...b..', '.kMMmmk..b..', '.kMkkkk..b..', '.kmssmk..b..', 'kmmmmmmk.b..', 'kMmTTmmk.b..', 'kMmTTmmkkb..', 'kmmTTmmssb..', 'kSmTTmSkkb..', '.kmTTmk..b..', '.kSTTSk..b..', '..kttk...b..'],
+    archer: ['.........r.....', '...kkkk.rr.....', '.kkTTTTrr......', 'kTTTTTTTk...k..', '.kkkssskk...Bk.', '.w.ksssk....wB.', 'wrwkkkk.....w.B', 'kDkllllk.kk.w.B', 'kDDlllllkssbbbbM', 'kDDlTTllksk.w.B', 'kDDlTTlkk...w.B', '.kklllDk....wB.', '..kTTTtk....Bk.', '..kTTttk....k..', '...ktttk.......']
   };
   const HORSE = ['................kk..', '...............khhk.', '..............khhhhk', '..kkkkkkkkkkkkhhhkhk', '.khhhhhhhhhhhhhhk.k.', 'khkhhhhhhhhhhhhk....', 'kHkhhhhhhhhhhhHk....', 'kk.kHhhhhhhhhHk.....'];
   const HLEGS = [['....khkHk.khkHk.....', '....khkHk.khkHk.....', '....khkkk.khkkk.....', '....kk....kk........'], ['...khkkHk.khkkHk....', '..khk..kHkkhk.kHk...', '.khk....kkhk...khk..', '.kk......kk.....kk..']];
@@ -44,7 +45,7 @@
   }
   const sprites = [0, 1, 2, 3].map(side => {
     const out = {}, pal = Object.assign({}, BASE, TEAM[side]);
-    for (const k in BODY) out[k] = LEGS.map(l => { const c = canvas(11, 14); paint(c, BODY[k], pal, 0, 0); paint(c, l, pal, 0, 11); return both(c); });
+    for (const k in BODY) out[k] = (k === 'farmer' ? LEGS : STRIDE).map(l => { const h = BODY[k].length, c = canvas({ farmer: 11, spear: 12, archer: 16 }[k], h + 3); paint(c, BODY[k], pal, 0, 0); paint(c, l, pal, k === 'archer' ? 1 : 0, h); return both(c); });
     out.trebuchet = [0, 1].map(f => { const c = canvas(34, 34); engine(c.getContext('2d'), pal, f); return both(c); });
     for (const k in TOP) out[k] = HLEGS.map((l, i) => {
       const c = canvas(22, 20), p = Object.assign({}, pal, COATS[k]);

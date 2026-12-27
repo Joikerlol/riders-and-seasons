@@ -39,12 +39,13 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 ## Food and siege
 
 - All food comes from workers, a unit you command like any other, except that they obey from anywhere without a rider. They work at fixed fields beside villages and castles, take a few seconds to set up, and cannot fight. Raiding them starves a rival.
+- Food is spent in two ways only: raising soldiers (35 for spearmen or archers, 70 for knights, 100 for a trebuchet) and healing them. Healing costs the same food per man as raising him, in a village or at the castle. The king heals free. With no food, squads stop healing but suffer nothing else. Squads used to eat all the time, which made fields look idle from summer on.
 - There is a gold mine near the river for each player, with room for two teams of workers. The mines are neutral, so whoever controls the far bank can work those too. A team digs 18 gold a minute in any season, so the natural rhythm is to farm in spring and mine in winter. In the code, workers are still called `farmer`.
 - Each player can lead 2 teams of workers, plus 1 for every village held.
 - Early leads used to decide matches: the side ahead on villages at 4 minutes won 96% of simulated games. Villages now pay less and the castle more. For a while the side behind also earned extra gold; that was dropped, because nobody should be paid for playing badly, and because it mostly dragged matches out to a tie. Comebacks should come from outplaying the rival.
 - Castles never repair themselves, so a siege that fails still counts.
 - The king has 90 health and takes 50% more harm while fighting, so any full squad beats him alone. He never starts a fight himself: tapping the ground makes him ride past enemies, tapping an enemy makes him charge.
-- A trebuchet has 40 health, so one squad that reaches it ends the siege within seconds. It needs guards.
+- A trebuchet has 40 health, so one squad that reaches it ends the siege within seconds. It needs guards. Left alone it breaks a full castle in about a minute and a half.
 - Soldiers hit 25% harder within 208 map pixels (13 tiles) of their own standing castle, exactly as far as the castle sees in fog, so a lord who falls behind can still make a stand. In two on two only his own castle counts.
 - Fog of war hides enemy troops and riders, never land or buildings, so a player always knows where to go but not what waits there. Sight in map pixels: tower 230, castle 208, archers and knights 170, spearmen and king 150, village 140, trebuchet and riders 110, workers 90. A squad that loses its target goes to where it last saw it. Computer players live by the same fog. In online matches the host's browser still sends the whole field, so the fog is a courtesy between friends, not protection from cheating.
 - Spearmen cost 70 gold. At 60, an army of nothing but spearmen beat the normal computer 87% of the time.

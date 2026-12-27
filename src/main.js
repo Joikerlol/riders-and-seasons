@@ -59,7 +59,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------------- effects
   let men = new Map(), fallen = [], shots = [], pings = [], puffs = [], flakes = [];
   let ground = null, fade = null;
-  const GRID = { farmer: [2, 14, 13], trebuchet: [1, 0, 0], spear: [5, 8, 9], archer: [4, 9, 9], knight: [3, 17, 13], king: [1, 0, 0] };
+  const GRID = { farmer: [2, 14, 13], trebuchet: [1, 0, 0], spear: [5, 7, 8], archer: [4, 14, 11], knight: [3, 17, 13], king: [1, 0, 0] };
   function slot(type, i, n) {
     const [c, w, h] = GRID[type], row = i / c | 0, rows = Math.ceil(n / c), inRow = Math.min(c, n - row * c);
     return [((i % c) - (inRow - 1) / 2) * w + (row % 2) * 2, (row - (rows - 1) / 2) * h];
@@ -223,7 +223,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       if ((u.type === 'farmer' && u.field >= 0 || u.type === 'trebuchet') && u.work > 0 && u.work < 1) { box(g, u.x - 11 | 0, y - 5 | 0, 22, 4, DARK); box(g, u.x - 10 | 0, y - 4 | 0, 20 * u.work | 0, 2, BASE.G); }
       if (u.type === 'farmer' && u.work >= 1) g.drawImage(icon[job(u)], u.x - 4 | 0, y + 8 - (calm ? 0 : clock * 5 + u.id) % 6 | 0);
       if (u.heal && u.side === ME) { const b = calm ? 0 : (clock * 9 + u.id * 3) % 10 | 0; box(g, u.x + 13 | 0, y + 9 - b | 0, 7, 3, DARK); box(g, u.x + 15 | 0, y + 7 - b | 0, 3, 7, DARK); box(g, u.x + 14 | 0, y + 10 - b | 0, 5, 1, '#9be07a'); box(g, u.x + 16 | 0, y + 8 - b | 0, 1, 5, '#9be07a'); }
-      const mark = u.side === ME && pending().has(u.id) ? 'scroll' : u.cold || S.sides[u.side].hungry && u.type !== 'king' && u.type !== 'farmer' ? 'cold' : null;
+      const mark = u.side === ME && pending().has(u.id) ? 'scroll' : u.cold ? 'cold' : null;
       if (mark) { const b = Math.sin(clock * 5) > 0 ? 1 : 0; if (mark === 'cold') box(g, u.x - 5 | 0, y - 11 + b | 0, 9, 9, '#3d5f9c'); g.drawImage(icon[mark], u.x - 4 | 0, y - 10 + b | 0); }
     }
     g.fillStyle = DARK;
@@ -372,11 +372,10 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   let bannerT = 0;
   function banner(a, b) { const n = $('#banner'); n.children[0].textContent = a; n.children[1].textContent = b; n.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => n.classList.remove('on'), 3400); }
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'); };
-  const sign = v => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1);
   const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
   function hud() {
     const p = S.sides[ME], i = Sim.income(S, ME), t = S.t, q = Sim.seasonAt(t);
-    put($('#gold'), img('coin') + (p.gold | 0) + `<small>+${i.gold.toFixed(1)}</small>`); put($('#food'), img('food') + (p.food | 0) + `<small class="${i.food < 0 ? 'bad' : ''}">${sign(i.food)}</small>`);
+    put($('#gold'), img('coin') + (p.gold | 0) + `<small>+${i.gold.toFixed(1)}</small>`); put($('#food'), img('food') + (p.food | 0) + `<small>+${i.food.toFixed(1)}</small>` + (p.mend > 0.04 ? `<small class="bad" style="margin-left:4px">−${p.mend.toFixed(1)}</small>` : ''));
     put($('#horses'), img('horse') + `${p.free | 0}<small>/${Sim.RIDERS}</small>`);
     $('#hand').style.left = $('#past').style.width = t / Sim.YEAR * 100 + '%';
     const [txt, at] = q === 0 ? ['Harvest ×2. Bridge only until the fords open in', Sim.SEASON] : q === 1 ? ['Harvest ×1. Fast roads, open fords. Autumn in', Sim.SEASON * 2] : q === 2 ? ['Harvest ×1. Fill your stores. Winter in', Sim.SEASON * 3]
@@ -463,7 +462,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.`, 'good', v); Music.play('village'); } else if (e.old === ME) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } else if (four && !foes(e.side, ME)) say(`${COLOR[e.side]} took ${v.name}.`, '', v); }
       else if (e.e === 'riderLost') { const u = mine && e.ids.length && Sim.entity(S, e.ids[0]); if (mine) { say(u ? `Rider cut down. Your ${TYPES[u.type].name.toLowerCase()} never got the order.` : 'Rider cut down on his way back.', 'bad', e); Music.play('lost'); } else if (foes(e.side, ME)) { say('You cut down an enemy rider.', 'good', e); Music.play('cut'); } fallen.push({ x: e.x, y: e.y, side: e.side, horse: true, t: 9 }); }
       else if (e.e === 'deliver' && mine) { pings.push({ x: e.x, y: e.y, t: 0.6, c: BASE.G }); Music.play('deliver'); }
-      else if (e.e === 'hungry' && mine) { say('Your stores are empty. Men are starving.', 'bad'); Music.play('alarm'); }
+      else if (e.e === 'hungry' && mine) { say('No food left, so your hurt squads cannot heal.', 'bad'); }
       else if (e.e === 'dead' && mine) say(e.type === 'trebuchet' ? 'You lost a trebuchet.' : e.type === 'farmer' ? 'Your workers were killed.' : `You lost a squad of ${TYPES[e.type].name.toLowerCase()}.`, 'bad', e);
       else if (e.e === 'dead' && e.type === 'farmer' && foes(e.side, ME) && near(e)) say('Enemy workers killed.', 'good', e);
       else if (e.e === 'fallen') {
@@ -550,7 +549,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 22, PROTO = 22, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 23, PROTO = 23, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
