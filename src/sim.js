@@ -34,8 +34,8 @@
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
   const EAT = 0.2;                             // per squad per second
   // Gold per second: from the castle, from each village, from each team of workers
-  // in the mine whatever the season, and for each village a side is behind.
-  const GOLD_KEEP = 0.9, GOLD_VILLAGE = 0.2, GOLD_MINE = 0.3, GOLD_BEHIND = 0.08;
+  // in the mine whatever the season. Nobody is paid for being behind.
+  const GOLD_KEEP = 0.9, GOLD_VILLAGE = 0.2, GOLD_MINE = 0.3;
 
   // A market stands at a fixed spot beside the castle. It must be bought, takes
   // a while to go up, and rivals can burn it. Each deal makes the next one
@@ -284,8 +284,7 @@
   function income(S, s) {
     const q = seasonAt(S.t), o = owned(S, s), n = squadsOf(S, s).length;
     const busy = farmersOf(S, s).filter(u => u.work >= 1), dig = busy.filter(u => FIELDS[u.field] && FIELDS[u.field].gold).length;
-    const behind = Math.max(0, teamOwns(S, s ^ 1) - teamOwns(S, s)) / (S.sides.length / 2);
-    return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig + GOLD_BEHIND * behind, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) - EAT * n };
+    return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) - EAT * n };
   }
   const near2 = (S, side, x, y, d) => S.units.some(u => foes(u.side, side) && u.type !== 'farmer' && Math.hypot(u.x - x, u.y - y) < d);
   function mayFarm(S, side, f) { if (f.gold) return true; const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
@@ -579,7 +578,6 @@
     let best = null, bd = KEEP_RANGE;
     for (const u of S.units) if (foes(u.side, k.side) && u.hp > 0 && !u.inside) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
     if (best) { best.hp -= KEEP_DPS * dt; k.aim = best.id; }
-    else if (k.hp < k.max && !k.hit) k.hp = Math.min(k.max, k.hp + 1 * dt);
   }
   function ride(S, r, q, dt) {
     if (r.hp <= 0) return;
