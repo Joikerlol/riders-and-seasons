@@ -245,6 +245,10 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const x = v.x | 0, y = v.y | 0, t = v.owner < 0 ? { T: '#cfc8bd', t: '#a39c96', L: '#f2efe6' } : TEAM[v.owner], w = beat % 2;
     box(g, x - 3, y - 1, 7, 2, 'rgba(42,27,46,.3)'); box(g, x - 1, y - 27, 3, 28, DARK); box(g, x, y - 26, 1, 26, '#b98a55');
     box(g, x + 1, y - 27, 14, 10, DARK); box(g, x + 2, y - 26, 12, 8, t.T); box(g, x + 2, y - 26, 12, 2, t.L); box(g, x + 5 + w * 3, y - 24, 2, 6, t.t); box(g, x + 14, y - 25 + w, 1, 6, DARK);
+    if (v.owner >= 0 && !foes(v.owner, ME)) {                  // can squads heal here? A green cross, or a grey one struck through
+      const ok = Sim.mends(S, ME, v), c = ok ? '#9be07a' : '#a39c96', X = x - 17, Y = y - 30; box(g, X, Y, 13, 13, DARK); box(g, X + 5, Y + 2, 3, 9, c); box(g, X + 2, Y + 5, 9, 3, c);
+      if (!ok) for (let i = 0; i < 9; i++) box(g, X + 2 + i, Y + 10 - i, 2, 1, '#ff6a55');
+    }
     if (v.take > 0.01) { const c = v.taker < 0 ? 0 : v.taker; box(g, x - 13, y + 5, 28, 5, DARK); box(g, x - 12, y + 6, 26 * v.take | 0, 3, TEAM[c].L); }
   }
   function weather(q, ix, iy, dt) {
@@ -378,7 +382,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     put($('#gold'), img('coin') + (p.gold | 0) + `<small>+${i.gold.toFixed(1)}</small>`); put($('#food'), img('food') + (p.food | 0) + `<small>+${i.food.toFixed(1)}</small>` + (p.mend > 0.04 ? `<small class="bad" style="margin-left:4px">−${p.mend.toFixed(1)}</small>` : ''));
     put($('#horses'), img('horse') + `${p.free | 0}<small>/${Sim.RIDERS}</small>`);
     $('#hand').style.left = $('#past').style.width = t / Sim.YEAR * 100 + '%';
-    const [txt, at] = q === 0 ? ['Harvest ×2. Bridge only until the fords open in', Sim.SEASON] : q === 1 ? ['Harvest ×1. Fast roads, open fords. Autumn in', Sim.SEASON * 2] : q === 2 ? ['Harvest ×1. Fill your stores. Winter in', Sim.SEASON * 3]
+    const [txt, at] = q === 0 ? ['Harvest ×2. Bridges only until the fords open in', Sim.SEASON] : q === 1 ? ['Harvest ×1. Fast roads, open fords. Autumn in', Sim.SEASON * 2] : q === 2 ? ['Harvest ×1. Fill your stores. Winter in', Sim.SEASON * 3]
       : t < Sim.FREEZE ? ['Harvest ×½. The river freezes in', Sim.FREEZE] : t < Sim.THAW ? ['Harvest ×½. Cross the ice before it breaks in', Sim.THAW] : ['Most villages wins. The year ends in', Sim.YEAR];
     put($('#when'), `${txt} <b>${mmss(at - t)}</b>`); $('#when').className = q === 3 && at - t < 45 ? 'warn' : '';
     const us = [Sim.kingOf(S, ME), ...Sim.squadsOf(S, ME), ...Sim.farmersOf(S, ME)].filter(Boolean), wait = pending();
@@ -399,6 +403,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const soldiers = us.some(u => u !== king && u.type !== 'farmer'), only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && u.type !== 'farmer' && !Sim.inReach(S, ME, u)), from = u => Math.min(...Sim.posts(S, ME).map(p => Sim.dist(p, u)));
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Workers, ', only.type === 'farmer' && only.work >= 1 ? (digging(only) ? 'Mining gold, ' : 'Growing food, ') : 'Workers, ') : us.length + ' squads';
       line = only === king ? (king.inside ? (king.hp < king.max ? `The king is inside, healing: ${Math.floor(king.hp / king.max * 100)}% health.` : 'The king is inside, at full health.') : king.fight ? `The king is fighting: he takes ${Math.round((Sim.KING_OPEN - 1) * 100)}% more harm!` : king.mode === 'attack' ? 'The king is charging. Tap ground to stop him.' : 'The king: tap ground to ride, a foe to charge.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
+      if (only && soldiers && only.hp < only.max * 0.95 && !only.fight && S.villages.some(v => v.owner >= 0 && !foes(v.owner, ME) && !Sim.mends(S, ME, v) && Sim.dist(v, only) < 50)) line += '. Cannot heal here';
       h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="${only === king && king.inside ? 'out' : 'back'}">${only !== king ? 'Fall back' : king.inside ? 'Ride out' : 'Go inside'}<small>${only !== king ? 'To the castle' : king.inside ? 'Leave the castle' : 'Safe in the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
     } else if (shop) {
       const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
@@ -457,9 +462,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const mine = e.side === ME, vis = () => near(e);
       if (e.e === 'season') { Music.season(e.q); Music.play('season'); banner(Sim.SEASONS[e.q], ['', 'The fords open and roads are fast. Fields give half of what they did in spring', 'Fields still give a normal harvest. Winter will halve it', 'Fields give half as much, and the river will soon freeze'][e.q]); }
       else if (e.e === 'river' && e.river === 'ice') { Music.play('crack'); banner('The river is frozen', 'Armies can cross anywhere'); }
-      else if (e.e === 'river' && e.river === 'flood') { Music.play('crack'); banner('The ice breaks', 'Only the bridge is left. Most villages wins'); }
+      else if (e.e === 'river' && e.river === 'flood') { Music.play('crack'); banner('The ice breaks', 'Only the bridges are left. Most villages wins'); }
       else if (e.e === 'drown') { for (let i = 0; i < 12; i++) puffs.push({ x: e.x + (Math.random() - 0.5) * 34, y: e.y + (Math.random() - 0.5) * 24, t: 0.5 + Math.random() * 0.6, c: '#dff2f9' }); if (mine) say('Men lost under the ice.', 'bad', e); }
-      else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.`, 'good', v); Music.play('village'); } else if (e.old === ME) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } else if (four && !foes(e.side, ME)) say(`${COLOR[e.side]} took ${v.name}.`, '', v); }
+      else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.${Sim.mends(S, ME, v) ? '' : ' Squads cannot heal this far from home.'}`, 'good', v); Music.play('village'); } else if (e.old === ME) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } else if (four && !foes(e.side, ME)) say(`${COLOR[e.side]} took ${v.name}.`, '', v); }
       else if (e.e === 'riderLost') { const u = mine && e.ids.length && Sim.entity(S, e.ids[0]); if (mine) { say(u ? `Rider cut down. Your ${TYPES[u.type].name.toLowerCase()} never got the order.` : 'Rider cut down on his way back.', 'bad', e); Music.play('lost'); } else if (foes(e.side, ME)) { say('You cut down an enemy rider.', 'good', e); Music.play('cut'); } fallen.push({ x: e.x, y: e.y, side: e.side, horse: true, t: 9 }); }
       else if (e.e === 'deliver' && mine) { pings.push({ x: e.x, y: e.y, t: 0.6, c: BASE.G }); Music.play('deliver'); }
       else if (e.e === 'hungry' && mine) { say('No food left, so your hurt squads cannot heal.', 'bad'); }
