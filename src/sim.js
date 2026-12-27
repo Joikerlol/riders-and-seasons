@@ -14,15 +14,15 @@
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
   const TYPES = {
-    spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 70,  food: 15, power: 1,
+    spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 70,  food: 35, power: 1,
               vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1.1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
-    archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 15, power: 1.15,
+    archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 35, power: 1.15,
               vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.27, farmer: 1.3, trebuchet: 1, market: 0.4 } },
-    knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 30, power: 1.9,
+    knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 70, power: 1.9,
               vs: { archer: 0.85, spear: 0.7, knight: 1, king: 0.8, keep: 0.9, farmer: 1.3, trebuchet: 1.6, market: 0.7 } },
     // Only strikes castles, from beyond the reach of their archers, and must stand still to set up.
     // from: the first season it can be built in (1 is summer), so nobody wins by a spring rush.
-    trebuchet: { name: 'Trebuchet', men: 1, hp: 40, dps: 8.5, speed: 15, range: 140, aggro: 0, cost: 220, food: 40, from: 1, power: 0.5, vs: { keep: 1 } },
+    trebuchet: { name: 'Trebuchet', men: 1, hp: 40, dps: 12, speed: 15, range: 140, aggro: 0, cost: 220, food: 100, from: 1, power: 0.5, vs: { keep: 1 } },
     farmer: { name: 'Workers',  men: 4,  hp: 8,  dps: 0,    speed: 24, range: 0,  aggro: 0,  cost: 45,  food: 0, power: 0, vs: {} },
     king:   { name: 'King',     men: 1,  hp: 90, dps: 4.5,   speed: 36, range: 20, aggro: 40, cost: 0, food: 0, power: 0.8,
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
@@ -34,7 +34,7 @@
   const KEEP_HP = 1150, KEEP_RANGE = 108, KEEP_DPS = 5.5;
   // All food comes from farmers at work in a field. The season multiplies it.
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
-  const EAT = 0.2;                             // per squad per second
+  const MEND = 1;                              // healing a squad from nothing to full costs this many times the food it cost to raise
   // Gold per second: from the castle, from each village, from each team of workers
   // in the mine whatever the season. Nobody is paid for being behind.
   const GOLD_KEEP = 0.9, GOLD_VILLAGE = 0.2, GOLD_MINE = 0.3;
@@ -294,9 +294,9 @@
   const capOf = (S, s) => 4 + owned(S, s);
   const powerOf = u => TYPES[u.type].power * u.hp / u.max;
   function income(S, s) {
-    const q = seasonAt(S.t), o = owned(S, s), n = squadsOf(S, s).length;
+    const q = seasonAt(S.t), o = owned(S, s);
     const busy = farmersOf(S, s).filter(u => u.work >= 1), dig = busy.filter(u => FIELDS[u.field] && FIELDS[u.field].gold).length;
-    return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) - EAT * n };
+    return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) };
   }
   const near2 = (S, side, x, y, d) => S.units.some(u => foes(u.side, side) && u.type !== 'farmer' && Math.hypot(u.x - x, u.y - y) < d);
   function mayFarm(S, side, f) { if (f.gold) return true; const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
@@ -463,17 +463,20 @@
       const p = S.sides[s]; if (p.out) continue; const i = income(S, s), boost = p.bot ? p.boost : 1;
       p.gold = Math.min(999, p.gold + i.gold * dt * boost);
       p.food = Math.max(0, Math.min(999, p.food + i.food * dt));
-      const h = p.food <= 0 && i.food < 0;
-      if (h && !p.hungry) S.events.push({ e: 'hungry', side: s });
-      p.hungry = h;
+      p.mend = 0;
     }
+    const short = new Set();
     for (const u of S.units) {
       const p = S.sides[u.side], home = supplied(S, u);
       u.cold = u.type !== 'king' && u.type !== 'farmer' && q === 3 && !home;
-      if (u.type !== 'king' && u.type !== 'farmer' && (p.hungry || u.cold)) u.hp -= u.max * (p.hungry ? 0.004 : 0) * dt + u.max * (u.cold ? 0.0035 : 0) * dt;
-      else u.heal = !u.fight && u.hp < u.max && restAt(S, u);
-      if (u.heal && !(p.hungry && u.type !== 'king')) u.hp = Math.min(u.max, u.hp + u.max * 0.018 * u.heal * dt);
+      if (u.cold) { u.hp -= u.max * 0.0035 * dt; u.heal = 0; continue; }
+      u.heal = !u.fight && u.hp < u.max && restAt(S, u);
+      if (!u.heal) continue;
+      const up = Math.min(u.max - u.hp, u.max * 0.018 * u.heal * dt), eat = up / u.max * TYPES[u.type].food * MEND;     // soldiers eat to mend; the king and workers do not
+      if (eat > p.food) { u.heal = 0; short.add(u.side); continue; }
+      u.hp += up; p.food -= eat; p.mend += eat / dt;
     }
+    S.sides.forEach((p, s) => { p.hungry = short.has(s); if (p.hungry && S.t > (p.warned || 0)) { p.warned = S.t + 40; S.events.push({ e: 'hungry', side: s }); } });
   }
   // Squads mend only inside a village of their own team, the king only in his castle.
   // How fast a unit recovers where it stands: soldiers in their team's villages, or half as fast at their own castle; the king only inside it.
@@ -548,7 +551,7 @@
       if (gap <= reach) {
         if (treb && u.work < 1) { u.work = Math.min(1, u.work + dt / AIM); u.face = foe.x >= u.x ? 1 : -1; return; }
         u.fight = foe.id; u.face = foe.x >= u.x ? 1 : -1;
-        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type === 'tower' ? 'market' : foe.type] * (S.sides[u.side].hungry || u.cold ? 0.75 : 1) * (atHome(S, u) ? HOME_HIT : 1) * (foe.type === 'king' && foe.fight ? KING_OPEN : 1) * dt;
+        foe.hp -= d.dps * (u.type === 'king' ? 1 : menOf(u)) * d.vs[foe.type === 'tower' ? 'market' : foe.type] * (u.cold ? 0.75 : 1) * (atHome(S, u) ? HOME_HIT : 1) * (foe.type === 'king' && foe.fight ? KING_OPEN : 1) * dt;
         if (foe.type === 'keep') foe.hit = 1;
         return;
       }
