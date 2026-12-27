@@ -96,7 +96,12 @@
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);
       const foesNear = us.length ? near(center(us), theirs, 170) : [];
-      if (!us.length || !goal || sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5 || (iceSoon && w.kind !== 'village')) {
+      if (hard && w.stage !== 'gather' && us.length) {          // fresh squads follow the army, so a long fight is fed instead of starved
+        const fit = [...free].filter(u => !w.ids.includes(u.id) && u.hp > u.max * 0.6 && !near(u, theirs, 120).length);
+        if (fit.length >= (us.some(u => u.fight) || foesNear.length ? 1 : 2)) for (const u of fit) { w.ids.push(u.id); us.push(u); w.start += Sim.powerOf(u); }
+      }
+      const lost = hard ? losing(us, foesNear, sum, w) : sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5;
+      if (!us.length || !goal || lost || (iceSoon && w.kind !== 'village')) {
         tell(us, { kind: 'back' }, 'home'); ai.wave = null; ai.rest = S.t + [80, 42, 26][level];
       } else {
         if (hard && w.stage === 'gather' && w.kind === 'village') for (const u of [...free]) if (!w.ids.includes(u.id) && u.hp > u.max * 0.6 && dist(u, w.gather) < 330) { w.ids.push(u.id); us.push(u); w.start += Sim.powerOf(u); }     // fresh squads fall in while the army forms up
@@ -134,9 +139,11 @@
     // 3. Take empty villages, then leave the odd squad on watch.
     const wanted = S.villages.filter(v => (v.owner < 0 || Sim.foes(v.owner, side) && !near(v, theirs, 130).length) && dir * (mid - v.y) > 0 && !(ally >= 0 && S.units.some(u => u.side === ally && dist(u, v) < 90)))
       .sort((a, b) => dist(a, keep) - dist(b, keep));
+    // Outmatched, he sends no lone squad out to be picked off, but builds up at home until he can go out in force.
+    if (hard && S.t > 150 && total < rival * 0.85) wanted.length = 0;
     for (const v of wanted) {
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0]; if (!us) break;
-      tell([us], { kind: 'go', x: v.x, y: v.y }, 'cap' + v.i, 4); free.delete(us);
+      tell([us], { kind: 'go', x: v.x, y: v.y }, 'cap' + v.i, hard ? 15 : 4); free.delete(us);
     }
     const watch = (hard ? [] : S.villages).filter(v => v.owner === side).sort((a, b) => dir * (b.y - a.y));
     for (const v of watch) {
@@ -172,6 +179,9 @@
     }
   }
 
+  // When does the hard king break off? Not because he has lost men, only because this fight is lost:
+  // as long as the odds on the spot are fair he sees it through, and fresh squads keep joining him.
+  function losing(us, foesNear, sum, w) { return foesNear.length ? sum(us) < sum(foesNear) * 0.65 : sum(us) < w.start * 0.45; }
   // The hard king's marches: everyone gathers first, slow squads set out before fast ones so that all
   // arrive together, and after each village the army closes up again before it goes on.
   function lead(S, w, us, goal, foesNear, tell, side) {
@@ -185,7 +195,7 @@
       const late = us.filter(u => dist(u, g) > 70);
       if (late.length && S.t - w.t < 45) { tell(us, { kind: 'go', x: g.x, y: g.y }, 'gather' + name + (w.t | 0)); return; }
     }
-    if (w.stage === 'gather') { w.stage = 'march'; w.go = S.t; w.eta = {}; const most = Math.max(...us.map(eta)); for (const u of us) w.eta[u.id] = most - eta(u); }
+    if (w.stage === 'gather') { w.stage = 'march'; w.go = S.t; w.eta = {}; const most = Math.max(...us.map(eta)); for (const u of us) w.eta[u.id] = most - eta(u) + (u.type === 'archer' ? 4 : 0); }        // spears and knights arrive first, archers just behind them
     const off = us.filter(u => foesNear.length || S.t - w.go >= (w.eta[u.id] || 0) - 1);
     if (off.length) tell(off, order, 'go' + name + (w.go | 0));
   }
@@ -199,8 +209,8 @@
   }
   function recruit(S, side, me, mine, theirs, level, farmers) {
     const inc = Sim.income(S, side), q = Sim.seasonAt(S.t), arrived = farmers.filter(u => u.work >= 1).length;
-    // Enough hands in the fields to feed the army, with some to store.
-    const want = Math.min(Sim.farmCap(S, side), Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0) + (me.hungry || inc.food < -0.4 && me.food < 120 ? 2 : 0));
+    // Enough hands in the fields to feed the army, with some to store. The hard king keeps one team fewer and buys soldiers sooner.
+    const want = Math.min(Sim.farmCap(S, side), (level === 2 ? -1 : 0) + Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0) + (me.hungry || inc.food < -0.4 && me.food < 120 ? 2 : 0));
     if (farmers.length < want && mine.length >= 2 && !theirs.some(u => dist(u, S.keeps[side]) < 200)) { if (me.gold >= 45) Sim.train(S, side, 'farmer'); if (farmers.length < want - 1 || inc.food < 0 && arrived === farmers.length) return; }
     if (mine.length >= Sim.capOf(S, side)) return;
     if (me.food < 45 && inc.food < 0 || q >= 2 && me.food < 80 && inc.food < -0.5) return;
@@ -213,7 +223,7 @@
       if (level === 2) {                                    // archers at the core, knights beside them, and an answer to what he has seen
         const seen = {}; for (const i in ai.memo || {}) if (!theirs.some(u => u.id == i)) seen[ai.memo[i].k] = (seen[ai.memo[i].k] || 0) + 1;
         const m = t => theirs.filter(u => u.type === t).length + (seen[t] || 0);
-        w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 1.2; w.spear = 0.6 + (S.t < 150 ? Math.max(2, m('knight')) : m('knight')) * 3;   // everyone is known to start with two squads of knights
+        const k = S.t < 150 ? Math.max(2, m('knight')) : m('knight'); w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 2; w.spear = 0.6 + k * (S.t < 150 ? 3 : 1.2); if (S.t > 150 && mine.filter(u => u.type === 'spear').length > mine.length / 2) w.spear = 0;   // everyone is known to start with two squads of knights
       }
       let r = Sim.rnd(S) * (w.spear + w.archer + w.knight);
       ai.want = (r -= w.spear) < 0 ? 'spear' : (r -= w.archer) < 0 ? 'archer' : 'knight';
