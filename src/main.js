@@ -459,6 +459,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   let warned = {}, alarmAt = -99, kingAt = -99, seenAt = {};
   function news() {
     for (const e of S.events) {
+      Record.event(S, e);
       const mine = e.side === ME, vis = () => near(e);
       if (e.e === 'season') { Music.season(e.q); Music.play('season'); banner(Sim.SEASONS[e.q], ['', 'The fords open and roads are fast. Fields give half of what they did in spring', 'Fields still give a normal harvest. Winter will halve it', 'Fields give half as much, and the river will soon freeze'][e.q]); }
       else if (e.e === 'river' && e.river === 'ice') { Music.play('crack'); banner('The river is frozen', 'Armies can cross anywhere'); }
@@ -506,7 +507,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   }
   function finish(e) {
     const won = e.winner === (ME & 1), none = e.winner < 0; mode = 'look'; sel.clear(); if (!duel) store.set('save', null); $('#menu').hidden = true; $('#tip').hidden = true;
-    Music.play(won ? 'win' : 'lose');
+    Music.play(won ? 'win' : 'lose'); Record.end(S); $('#share').hidden = !Record.any(); $('#share').textContent = 'Share match record';
     const we = four ? 'Your team' : 'You', why = { king: won ? (four ? 'Both rival lords have fallen.' : 'The rival king is dead.') : four ? 'Both lords of your team have fallen.' : 'Your king has fallen.', keep: won ? (four ? 'Both rival lords have fallen.' : 'The rival keep lies in ruins.') : four ? 'Both lords of your team have fallen.' : 'Your keep lies in ruins.',
       villages: won ? `The year is over and more villages fly your ${four ? 'team’s flags' : 'flag'}.` : 'The year is over and the rivals hold more villages.', army: won ? 'Villages were even at the year’s end, but your army is stronger.' : 'Villages were even at the year’s end, but the rival army is stronger.',
       left: none ? 'The host left, so the match is over.' : won ? 'Your friend has left the field.' : 'You left the field.' }[e.why];
@@ -521,12 +522,13 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function begin(state, fresh) {
     if (!duel) ME = 0;
     S = state || Sim.newMatch(four ? { map: 'teams', level, fog, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level, fog });
+    if (duel && !duel.host) Record.stop(); else Record.start(S, ME, VERSION, !state || !!fresh);
     Sim.load(S.map); four = S.sides.length > 2; WW = Sim.W * T; WH = Sim.H * T; miniLand = null;
     mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); lit = new Set(); shade.w = 0; shade.on = false; fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; seenAt = {}; alarmAt = S.t; dirty = true;
     Object.assign(tips, { on: store.get('tips') !== 'done' && (!state || !!fresh), i: 0, at: clock, orders: 0, king: false, first: firstTip() });
     for (const k of ['#title', '#menu', '#end', '#friend']) $(k).hidden = true; $('#mhead').textContent = duel ? 'Menu' : 'Paused'; $('#mnote').hidden = !duel; $('#news').innerHTML = '';
     cam.s = 0; size(); const k = Sim.kingOf(S, ME) || S.keeps[ME]; cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) + (ME & 1 ? 20 : 0) : ME & 1 ? 30 : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
-    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals${S.fog ? '. Fog hides troops out of your sight' : ''}` : S.fog ? 'Fog hides enemy troops out of your sight' : 'The river is in flood. Only the bridge crosses it'); hud(); size();
+    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals${S.fog ? '. Fog hides troops out of your sight' : ''}` : S.fog ? 'Fog hides enemy troops out of your sight' : 'The river is in flood. Only the bridges cross it'); hud(); size();
   }
   const pack = () => S && !duel && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 5 && !o.over ? o : null; } catch (e) { return null; } }
@@ -542,6 +544,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   $('#pause').innerHTML = img('bars', 24); $('#pause').onclick = () => mode === 'look' ? $('#end').hidden = false : pause(true); $('#back').onclick = () => pause(false);
   $('#quit').onclick = () => { if (duel) { const l = link; for (const t of [0, 200, 500]) setTimeout(() => l && l.send({ k: 'quit' }), t); link = null; setTimeout(() => l && l.close(), 900); } else store.set('save', null); toTitle(); };
   $('#again').onclick = () => duel ? again() : toTitle(); $('#leave').onclick = () => $('#quit').onclick(); $('#look').onclick = () => { $('#end').hidden = true; };
+  $('#share').onclick = () => Record.share().then(r => { if (r === 'saved') $('#share').textContent = 'Saved as reign-match.txt'; });
   const labels = () => { $('#tmusic').textContent = 'Music ' + (Music.on.music ? 'on' : 'off'); $('#tsound').textContent = 'Sounds ' + (Music.on.sound ? 'on' : 'off'); };
   for (const k of ['music', 'sound']) { if (store.get(k) === '0') Music.set(k, false); $('#t' + k).onclick = () => { Music.set(k, !Music.on[k]); store.set(k, Music.on[k] ? '1' : '0'); labels(); }; }
   document.addEventListener('visibilitychange', () => {
@@ -736,7 +739,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const held = duel && talk(now), live = !held && (mode === 'play' || duel && mode === 'menu');
     if (live) {
       acc += dt;
-      while (acc >= Sim.STEP) { acc -= Sim.STEP; if (duel && !duel.host) guess(); else { S.sides.forEach((p, i) => { if (p.bot || p.sub) AI.run(S, i); }); Sim.step(S); } if (S.over) { acc = 0; break; } }
+      while (acc >= Sim.STEP) { acc -= Sim.STEP; if (duel && !duel.host) guess(); else { S.sides.forEach((p, i) => { if (p.bot || p.sub) AI.run(S, i); }); Sim.step(S); Record.tick(S); } if (S.over) { acc = 0; break; } }
       for (const id of sel) if (!Sim.entity(S, id)) sel.delete(id);
     }
     if (duel) relay(now);

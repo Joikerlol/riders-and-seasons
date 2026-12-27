@@ -246,7 +246,7 @@
   function newMatch(opts) {
     opts = opts || {}; load(opts.map || 'duel');
     const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
-    const S = { v: 5, map, fog: opts.fog ? 1 : 0, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
+    const seed = opts.seed || (Date.now() & 0x7fffffff), S = { v: 5, seed0: seed, map, fog: opts.fog ? 1 : 0, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed, units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;

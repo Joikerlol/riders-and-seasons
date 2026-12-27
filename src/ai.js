@@ -96,7 +96,12 @@
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);
       const foesNear = us.length ? near(center(us), theirs, 170) : [];
-      if (!us.length || !goal || sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5 || (iceSoon && w.kind !== 'village')) {
+      if (hard && w.stage !== 'gather' && us.length) {          // fresh squads follow the army, so a long fight is fed instead of starved
+        const fit = [...free].filter(u => !w.ids.includes(u.id) && u.hp > u.max * 0.6 && !near(u, theirs, 120).length);
+        if (fit.length >= (us.some(u => u.fight) || foesNear.length ? 1 : 2)) for (const u of fit) { w.ids.push(u.id); us.push(u); w.start += Sim.powerOf(u); }
+      }
+      const lost = hard ? losing(us, foesNear, sum, w) : sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5;
+      if (!us.length || !goal || lost || (iceSoon && w.kind !== 'village')) {
         tell(us, { kind: 'back' }, 'home'); ai.wave = null; ai.rest = S.t + [80, 42, 26][level];
       } else {
         if (hard && w.stage === 'gather' && w.kind === 'village') for (const u of [...free]) if (!w.ids.includes(u.id) && u.hp > u.max * 0.6 && dist(u, w.gather) < 330) { w.ids.push(u.id); us.push(u); w.start += Sim.powerOf(u); }     // fresh squads fall in while the army forms up
@@ -172,6 +177,9 @@
     }
   }
 
+  // When does the hard king break off? Not because he has lost men, only because this fight is lost:
+  // as long as the odds on the spot are fair he sees it through, and fresh squads keep joining him.
+  function losing(us, foesNear, sum, w) { return foesNear.length ? sum(us) < sum(foesNear) * 0.65 : sum(us) < w.start * 0.45; }
   // The hard king's marches: everyone gathers first, slow squads set out before fast ones so that all
   // arrive together, and after each village the army closes up again before it goes on.
   function lead(S, w, us, goal, foesNear, tell, side) {
@@ -199,8 +207,8 @@
   }
   function recruit(S, side, me, mine, theirs, level, farmers) {
     const inc = Sim.income(S, side), q = Sim.seasonAt(S.t), arrived = farmers.filter(u => u.work >= 1).length;
-    // Enough hands in the fields to feed the army, with some to store.
-    const want = Math.min(Sim.farmCap(S, side), Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0) + (me.hungry || inc.food < -0.4 && me.food < 120 ? 2 : 0));
+    // Enough hands in the fields to feed the army, with some to store. The hard king keeps one team fewer and buys soldiers sooner.
+    const want = Math.min(Sim.farmCap(S, side), (level === 2 ? -1 : 0) + Math.ceil((mine.length + 1) * (q === 3 ? 0.9 : 0.62)) + (q === 0 && level || me.food < 60 ? 1 : me.food > 260 ? -1 : 0) + (me.hungry || inc.food < -0.4 && me.food < 120 ? 2 : 0));
     if (farmers.length < want && mine.length >= 2 && !theirs.some(u => dist(u, S.keeps[side]) < 200)) { if (me.gold >= 45) Sim.train(S, side, 'farmer'); if (farmers.length < want - 1 || inc.food < 0 && arrived === farmers.length) return; }
     if (mine.length >= Sim.capOf(S, side)) return;
     if (me.food < 45 && inc.food < 0 || q >= 2 && me.food < 80 && inc.food < -0.5) return;
