@@ -38,7 +38,7 @@ page = (ROOT / 'index.html').read_text()
 page, n = re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^>]*>\n', lambda m: HEAD, page); assert n == 1
 page = once(page, 'maximum-scale=1,user-scalable=no"', 'maximum-scale=1,user-scalable=no,viewport-fit=cover"')
 i = page.rindex('</style>'); page = page[:i] + CSS + page[i:]
-page, n = re.subn(r'(src="src/\w+\.js)\?v=\d+"', r'\1"', page); assert n == 7, n
+page, n = re.subn(r'(src="src/\w+\.js)\?v=\d+"', r'\1"', page); assert n == 8, n
 assert 'googleapis' not in page
 
 shutil.rmtree(OUT, ignore_errors=True); (OUT / 'src').mkdir(parents=True); (OUT / 'fonts').mkdir()
