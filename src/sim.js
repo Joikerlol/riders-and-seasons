@@ -28,7 +28,9 @@
               vs: { spear: 1, archer: 1.2, knight: 1, king: 1, keep: 0.6, farmer: 1.5, trebuchet: 1.3, market: 0.7 } }
   };
   const KING_OPEN = 1.5;                   // a king who is fighting takes this much more harm
-  const HOME = 260, HOME_HIT = 1.25;       // soldiers hit harder this close to their own standing castle
+  const HOME = 208, HOME_HIT = 1.25;       // soldiers hit harder this close to their own standing castle: 13 tiles, as far as it can see
+  // Fog of war: how far everything sees, in map pixels. Land and buildings always show; troops and riders only in sight.
+  const SIGHT = { spear: 150, archer: 170, knight: 170, trebuchet: 110, king: 150, farmer: 90, rider: 110, village: 140, tower: 230, keep: HOME };
   const KEEP_HP = 1150, KEEP_RANGE = 108, KEEP_DPS = 5.5;
   // All food comes from farmers at work in a field. The season multiplies it.
   const HARVEST = 0.24, SEASON_FOOD = [2, 1, 1, 0.5], SET_UP = 5, AIM = 4, FARMS = 2;   // farmer teams allowed: 2, plus 1 per village
@@ -244,7 +246,7 @@
   function newMatch(opts) {
     opts = opts || {}; load(opts.map || 'duel');
     const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
-    const S = { v: 5, map, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
+    const S = { v: 5, map, fog: opts.fog ? 1 : 0, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
@@ -276,6 +278,16 @@
   const posts = (S, side) => [kingOf(S, side)].concat(S.towers.filter(t => t.side === side && t.built >= 1)).filter(Boolean);
   const inReach = (S, side, u) => posts(S, side).some(p => dist(p, u) <= COMMAND);
   const atHome = (S, u) => u.type !== 'farmer' && S.keeps[u.side].hp > 0 && dist(S.keeps[u.side], u) < HOME;
+  // Calls f for everything through which a side (and its ally) sees, until f says true.
+  function eyes(S, side, f) {
+    for (const u of S.units) if (!foes(u.side, side) && f(u, SIGHT[u.type])) return true;
+    for (const k of S.keeps) if (k.hp > 0 && !foes(k.side, side) && f(k, SIGHT.keep)) return true;
+    for (const v of S.villages) if (v.owner >= 0 && !foes(v.owner, side) && f(v, SIGHT.village)) return true;
+    for (const w of S.towers) if (w.built >= 1 && !foes(w.side, side) && f(w, SIGHT.tower)) return true;
+    for (const r of S.riders) if (!foes(r.side, side) && f(r, SIGHT.rider)) return true;
+    return false;
+  }
+  const spots = (S, side, p, slack) => !S.fog || eyes(S, side, (o, r) => { const x = o.x - p.x, y = o.y - p.y; r += slack || 0; return x * x + y * y < r * r; });
   const menOf = u => Math.ceil(u.hp / TYPES[u.type].hp);
   const owned = (S, s) => S.villages.filter(v => v.owner === s).length;
   const teamOwns = (S, s) => S.villages.filter(v => v.owner >= 0 && !foes(v.owner, s)).length;
@@ -337,6 +349,7 @@
     if (!king || S.over) return { near: 0, far: 0 };
     order = Object.assign({}, order, { stamp: ++S.n });
     const us = ids.map(i => entity(S, i)).filter(u => u && u.side === side && TYPES[u.type]);
+    if (order.kind === 'attack') { const t = entity(S, order.tid); if (t) { order.x = t.x; order.y = t.y; } }      // where the target was seen
     if (order.kind === 'go') {
       // Give each squad its own place, so they do not all stand on one spot.
       order.slots = {};
@@ -386,7 +399,7 @@
     u.stamp = o.stamp; u.foe = 0; u.tid = 0;
     if (o.kind === 'tower') { u.mode = 'hold'; u.gx = u.x; u.gy = u.y; u.path = []; raise(S, u); return; }
     if (o.kind === 'attack' && u.type === 'trebuchet' && o.tid >= 5) return;      // nor do trebuchets fight men
-    if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.path = []; u.repath = 0; return; }
+    if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.lx = o.x; u.ly = o.y; u.path = []; u.repath = 0; return; }
     let g;
     if (o.kind === 'out') { if (u.type !== 'king' || !u.inside) return; g = doorstep(S, u.side); u.mode = 'go'; }
     else if (o.kind === 'go') { g = o.slots && o.slots[u.id] || o; u.calm = u.fight ? 4 : 0; u.mode = 'go'; }
@@ -491,6 +504,13 @@
     u.look = 0.3;
     const d = TYPES[u.type];
     if (u.mode === 'back' || u.calm > 0) { u.foe = 0; return; }
+    if (S.fog && u.mode === 'attack') {        // out of sight: go to where the target was last seen
+      const t = entity(S, u.tid);
+      if (t && TYPES[t.type] && !t.inside) {
+        if (spots(S, u.side, t, 12)) { u.lx = t.x; u.ly = t.y; }
+        else { const p = nearestOpen(u.lx, u.ly, S.river); u.mode = 'go'; u.tid = 0; u.gx = p.x; u.gy = p.y; u.path = findPath(u.x, u.y, p.x, p.y, S.river); }
+      }
+    }
     if (u.type === 'king') {                  // he never picks a fight himself: only a charge he was ordered into
       const t = u.mode === 'attack' ? entity(S, u.tid) : null;
       if (u.mode === 'attack' && (!t || t.inside)) { u.mode = 'hold'; u.tid = 0; u.gx = u.x; u.gy = u.y; u.path = []; }
@@ -653,7 +673,7 @@
   }
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
+  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });

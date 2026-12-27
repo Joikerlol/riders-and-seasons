@@ -45,7 +45,8 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 - Castles never repair themselves, so a siege that fails still counts.
 - The king has 90 health and takes 50% more harm while fighting, so any full squad beats him alone. He never starts a fight himself: tapping the ground makes him ride past enemies, tapping an enemy makes him charge.
 - A trebuchet has 40 health, so one squad that reaches it ends the siege within seconds. It needs guards.
-- Soldiers hit 25% harder within 260 map pixels of their own standing castle, so a lord who falls behind can still make a stand. In two on two only his own castle counts.
+- Soldiers hit 25% harder within 208 map pixels (13 tiles) of their own standing castle, exactly as far as the castle sees in fog, so a lord who falls behind can still make a stand. In two on two only his own castle counts.
+- Fog of war hides enemy troops and riders, never land or buildings, so a player always knows where to go but not what waits there. Sight in map pixels: tower 230, castle 208, archers and knights 170, spearmen and king 150, village 140, trebuchet and riders 110, workers 90. A squad that loses its target goes to where it last saw it. Computer players live by the same fog. In online matches the host's browser still sends the whole field, so the fog is a courtesy between friends, not protection from cheating.
 - Spearmen cost 70 gold. At 60, an army of nothing but spearmen beat the normal computer 87% of the time.
 - Every soldier can damage a castle, but its archers make that costly. Trebuchets are the safe way.
 - A market is bought during the match, not given at the start, so it is a choice against raising squads. It stands at a fixed spot beside the castle, takes 15 seconds to build and can be burned. 50 gold buys 32 food, or 50 food sells for 22 gold. Each deal makes the next one about 12% worse, and prices recover over time, so it covers shortages but never replaces farmers.
@@ -82,4 +83,3 @@ Choices made for the demo, all open to change:
 - Whether to stay in the browser or move to app stores
 - Campaign, and how far to take multiplayer beyond friend matches
 - More maps, factions and buildings
-- Whether to hide the enemy behind fog of war
