@@ -32,7 +32,7 @@ A medieval RTS for phones, in pixel art. Your orders travel by rider, and every 
 
 With equal gold, spearmen beat knights, knights beat archers and archers beat spearmen, each with a good part of the army left. `tools/balance.js` checks this.
 
-The king is a weak fighter who should stay behind his army. Resting at his castle puts him inside it, safe until it falls. Squads heal only in their own team's villages and the king only in his castle, so holding ground matters after every fight.
+The king is a weak fighter who should stay behind his army. Resting at his castle puts him inside it, safe until it falls. Squads heal in their own team's villages, or half as fast beside their own castle, and the king only inside his castle, so holding ground matters after every fight.
 
 Scout towers extend the king's ring. A squad builds one where it stands, they warn of approaching enemies, and rivals can burn them.
 
