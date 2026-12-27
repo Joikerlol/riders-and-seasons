@@ -223,6 +223,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       if ((u.type === 'farmer' && u.field >= 0 || u.type === 'trebuchet') && u.work > 0 && u.work < 1) { box(g, u.x - 11 | 0, y - 5 | 0, 22, 4, DARK); box(g, u.x - 10 | 0, y - 4 | 0, 20 * u.work | 0, 2, BASE.G); }
       if (u.type === 'farmer' && u.work >= 1) g.drawImage(icon[job(u)], u.x - 4 | 0, y + 8 - (calm ? 0 : clock * 5 + u.id) % 6 | 0);
       if (u.heal && u.side === ME) { const b = calm ? 0 : (clock * 9 + u.id * 3) % 10 | 0; box(g, u.x + 13 | 0, y + 9 - b | 0, 7, 3, DARK); box(g, u.x + 15 | 0, y + 7 - b | 0, 3, 7, DARK); box(g, u.x + 14 | 0, y + 10 - b | 0, 5, 1, '#9be07a'); box(g, u.x + 16 | 0, y + 8 - b | 0, 1, 5, '#9be07a'); }
+      if (u.side === ME && u.stance === 'a') { const x = u.x + 13 | 0, t = y - 3 | 0; box(g, x, t, 8, 9, DARK); box(g, x + 1, t + 1, 2, 7, '#ff6a55'); box(g, x + 3, t + 2, 2, 5, '#ff6a55'); box(g, x + 5, t + 3, 2, 3, '#ff6a55'); }      // a red arrowhead: this squad gives chase
       const mark = u.side === ME && pending().has(u.id) ? 'scroll' : u.cold ? 'cold' : null;
       if (mark) { const b = Math.sin(clock * 5) > 0 ? 1 : 0; if (mark === 'cold') box(g, u.x - 5 | 0, y - 11 + b | 0, 9, 9, '#3d5f9c'); g.drawImage(icon[mark], u.x - 4 | 0, y - 10 + b | 0); }
     }
@@ -351,6 +352,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     order({ kind: 'go', x: v ? v.x : clamp(p.x, 20, WW - 20), y: v ? v.y + 8 : clamp(p.y, 20, WH - 20) }, v || p);
   }
   const NOTOWER = { gold: 'A tower costs 80 gold.', most: 'You can have two towers. One must fall before you build another.', river: 'Towers need dry land.', near: 'Too close to another tower.', who: '' };
+  const fighters = () => [...sel].map(i => Sim.entity(S, i)).filter(u => u && u.stance), angry = () => { const l = fighters(); return l.length > 0 && l.every(u => u.stance === 'a'); };
   function towerHere() {                              // the first soldiers picked build where they stand
     const u = [...sel].map(i => Sim.entity(S, i)).find(u => u && u.type !== 'king' && u.type !== 'farmer'); if (!u) return;
     const no = Sim.whyTower(S, ME, u); if (no) return say(NOTOWER[no], '', u);
@@ -360,6 +362,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const king = Sim.kingOf(S, ME), ids = [...sel]; if (!king) return;
     if (duel && !duel.host && !tell({ k: 'o', ids, o })) return say('Waiting for the connection. The order was not sent.', 'bad');
     const r = Sim.issue(S, ME, ids, o); if (!r.near && !r.far) return;
+    if (o.kind === 'stance') { dirty = true; Music.play('deliver'); return; }        // they stay picked, ready for the order that follows
     if (at) pings.push({ x: at.x, y: at.y, t: 0.6, c: o.kind === 'attack' ? '#ff8a72' : '#fff' });
     if (o.kind === 'out') { say('Your king rides out of the castle.', '', king); go(king); }
     if (o.kind === 'attack' && ids.includes(king.id)) say('Your king charges!', 'bad', king);
@@ -391,7 +394,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       $('#chips')._k = key;
       $('#chips').innerHTML = us.map(u => `<button data-id="${u.id | 0}" aria-label="${TYPES[u.type].name}">${face[ME][u.type]}<span class="mark"></span><span class="bar"><i></i></span></button>`).join('') + (Sim.squadsOf(S, ME).length > 1 ? '<button data-id="all" aria-label="All soldiers">All</button>' : '');
     }
-    us.forEach((u, n) => { const b = $('#chips').children[n], on = sel.has(u.id) ? 'on' : ''; if (b.className !== on) b.className = on; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.type === 'farmer' && u.work >= 1 ? img(job(u), 16) : u.cold ? img('cold', 16) : ''); });
+    us.forEach((u, n) => { const b = $('#chips').children[n], on = (sel.has(u.id) ? 'on' : '') + (u.stance === 'a' ? ' angry' : ''); if (b.className !== on) b.className = on; b.querySelector('i').style.width = u.hp / u.max * 100 + '%'; put(b.querySelector('.mark'), wait.has(u.id) ? img('scroll', 16) : u.fight ? img('sword', 16) : u.type === 'farmer' && u.work >= 1 ? img(job(u), 16) : u.cold ? img('cold', 16) : ''); });
     acts(p); dirty = false; tip();
   }
   const us0 = () => [...sel].some(i => Sim.entity(S, i)), stallImg = () => src['stall' + ME] || (src['stall' + ME] = `<img alt="" width="50" height="40" style="image-rendering:pixelated" src="${Art.markets[ME][0].toDataURL()}">`);
@@ -404,7 +407,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Workers, ', only.type === 'farmer' && only.work >= 1 ? (digging(only) ? 'Mining gold, ' : 'Growing food, ') : 'Workers, ') : us.length + ' squads';
       line = only === king ? (king.inside ? (king.hp < king.max ? `The king is inside, healing: ${Math.floor(king.hp / king.max * 100)}% health.` : 'The king is inside, at full health.') : king.fight ? `The king is fighting: he takes ${Math.round((Sim.KING_OPEN - 1) * 100)}% more harm!` : king.mode === 'attack' ? 'The king is charging. Tap ground to stop him.' : 'The king: tap ground to ride, a foe to charge.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
       if (only && soldiers && only.hp < only.max * 0.95 && !only.fight && S.villages.some(v => v.owner >= 0 && !foes(v.owner, ME) && !Sim.mends(S, ME, v) && Sim.dist(v, only) < 50)) line += '. Cannot heal here';
-      h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="${only === king && king.inside ? 'out' : 'back'}">${only !== king ? 'Fall back' : king.inside ? 'Ride out' : 'Go inside'}<small>${only !== king ? 'To the castle' : king.inside ? 'Leave the castle' : 'Safe in the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
+      h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="${only === king && king.inside ? 'out' : 'back'}">${only !== king ? 'Fall back' : king.inside ? 'Ride out' : 'Go inside'}<small>${only !== king ? 'To the castle' : king.inside ? 'Leave the castle' : 'Safe in the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}${fighters().length ? `<button data-a="stance" class="${angry() ? 'red' : ''}">${angry() ? 'Aggressive' : fighters().some(u => u.stance === 'a') ? 'Mixed' : 'Defensive'}<small>Stance</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
     } else if (shop) {
       const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
       if (!stall) { line = 'A market trades gold and food. Rivals can burn it.'; h = `<button data-t="market" class="wide ${no('market')}">Build a market<small>${img('coin', 14)}${Sim.MARKET.cost}, takes ${Sim.MARKET.time} s</small></button>` + close; }
@@ -415,7 +418,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       line = `Raise units: ${n} of ${cap} squads, ${f} of ${fcap} worker teams`;
       h = ['farmer', 'spear', 'archer', 'knight', 'trebuchet'].map(k => { const d = TYPES[k]; return `<button data-t="${k}" class="${Sim.whyNot(S, ME, k) ? 'no' : ''}">${d.name}${d.from && Sim.seasonAt(S.t) < d.from ? `<small>from</small><small>${Sim.SEASONS[d.from].toLowerCase()}</small>` : `<small>${img('coin', 14)}${d.cost}</small><small>${d.food ? img('food', 14) + d.food : 'no food'}</small>`}</button>`; }).join('');
     }
-    put($('#line'), line); put($('#acts'), h); $('#acts').className = us.length ? (us.some(u => u !== king && u.type !== 'farmer') ? 'four' : '') : shop ? '' : 'five';
+    put($('#line'), line); put($('#acts'), h); $('#acts').className = us.length ? (us.some(u => u !== king && u.type !== 'farmer') ? fighters().length ? 'five squad' : 'four' : '') : shop ? '' : 'five';
   }
   $('#shop').onclick = () => { if (mode !== 'play') return; shop = !shop; sel.clear(); dirty = true; Music.play('pick'); hud(); };
   $('#chips').onclick = e => {
@@ -430,7 +433,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       const guest = duel && !duel.host, r = guest ? Sim.whyNot(S, ME, b.dataset.t) || (tell({ k: 't', t: b.dataset.t }) ? null : 'link') : Sim.train(S, ME, b.dataset.t);
       if (r === 'has' || r === 'none') return; if (Sim.DEALS.includes(b.dataset.t) && !(typeof r === 'string')) { Music.play(b.dataset.t === 'market' ? 'train' : 'coin'); dirty = true; return hud(); }
       if (r === 'food' && b.dataset.t === 'sell') say('You need 50 food to sell.'); else if (r === 'link') say('Waiting for the connection. Try again in a moment.', 'bad'); else if (r === 'early') say('Trebuchets can be built from summer on.'); else if (r === 'gold') say('Not enough gold yet.'); else if (r === 'food') say(S.markets[ME] ? 'Not enough food. You can buy some at your market.' : 'Not enough food. Put workers in the fields, or build a market to buy some.'); else if (r === 'cap') say('Take another village before you raise more squads.'); else if (r === 'farms') say('Take another village to support more workers.'); else Music.play('train');
-    } else if (b.dataset.a === 'none') { sel.clear(); shop = false; dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else if (b.dataset.a === 'tower') towerHere(); else order({ kind: b.dataset.a }, null);
+    } else if (b.dataset.a === 'none') { sel.clear(); shop = false; dirty = true; } else if (b.dataset.a === 'find') go(Sim.kingOf(S, ME) || S.keeps[ME]); else if (b.dataset.a === 'tower') towerHere(); else if (b.dataset.a === 'stance') order({ kind: 'stance', v: angry() ? 'd' : 'a' }, null); else order({ kind: b.dataset.a }, null);
     hud();
   };
 
@@ -459,6 +462,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   let warned = {}, alarmAt = -99, kingAt = -99, seenAt = {};
   function news() {
     for (const e of S.events) {
+      Record.event(S, e);
       const mine = e.side === ME, vis = () => near(e);
       if (e.e === 'season') { Music.season(e.q); Music.play('season'); banner(Sim.SEASONS[e.q], ['', 'The fords open and roads are fast. Fields give half of what they did in spring', 'Fields still give a normal harvest. Winter will halve it', 'Fields give half as much, and the river will soon freeze'][e.q]); }
       else if (e.e === 'river' && e.river === 'ice') { Music.play('crack'); banner('The river is frozen', 'Armies can cross anywhere'); }
@@ -506,7 +510,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   }
   function finish(e) {
     const won = e.winner === (ME & 1), none = e.winner < 0; mode = 'look'; sel.clear(); if (!duel) store.set('save', null); $('#menu').hidden = true; $('#tip').hidden = true;
-    Music.play(won ? 'win' : 'lose');
+    Music.play(won ? 'win' : 'lose'); Record.end(S); $('#share').hidden = !Record.any(); $('#share').textContent = 'Share match record';
     const we = four ? 'Your team' : 'You', why = { king: won ? (four ? 'Both rival lords have fallen.' : 'The rival king is dead.') : four ? 'Both lords of your team have fallen.' : 'Your king has fallen.', keep: won ? (four ? 'Both rival lords have fallen.' : 'The rival keep lies in ruins.') : four ? 'Both lords of your team have fallen.' : 'Your keep lies in ruins.',
       villages: won ? `The year is over and more villages fly your ${four ? 'team’s flags' : 'flag'}.` : 'The year is over and the rivals hold more villages.', army: won ? 'Villages were even at the year’s end, but your army is stronger.' : 'Villages were even at the year’s end, but the rival army is stronger.',
       left: none ? 'The host left, so the match is over.' : won ? 'Your friend has left the field.' : 'You left the field.' }[e.why];
@@ -521,12 +525,13 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function begin(state, fresh) {
     if (!duel) ME = 0;
     S = state || Sim.newMatch(four ? { map: 'teams', level, fog, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level, fog });
+    if (duel && !duel.host) Record.stop(); else Record.start(S, ME, VERSION, !state || !!fresh);
     Sim.load(S.map); four = S.sides.length > 2; WW = Sim.W * T; WH = Sim.H * T; miniLand = null;
     mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); lit = new Set(); shade.w = 0; shade.on = false; fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; seenAt = {}; alarmAt = S.t; dirty = true;
     Object.assign(tips, { on: store.get('tips') !== 'done' && (!state || !!fresh), i: 0, at: clock, orders: 0, king: false, first: firstTip() });
     for (const k of ['#title', '#menu', '#end', '#friend']) $(k).hidden = true; $('#mhead').textContent = duel ? 'Menu' : 'Paused'; $('#mnote').hidden = !duel; $('#news').innerHTML = '';
     cam.s = 0; size(); const k = Sim.kingOf(S, ME) || S.keeps[ME]; cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) + (ME & 1 ? 20 : 0) : ME & 1 ? 30 : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
-    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals${S.fog ? '. Fog hides troops out of your sight' : ''}` : S.fog ? 'Fog hides enemy troops out of your sight' : 'The river is in flood. Only the bridge crosses it'); hud(); size();
+    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals${S.fog ? '. Fog hides troops out of your sight' : ''}` : S.fog ? 'Fog hides enemy troops out of your sight' : 'The river is in flood. Only the bridges cross it'); hud(); size();
   }
   const pack = () => S && !duel && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 5 && !o.over ? o : null; } catch (e) { return null; } }
@@ -542,6 +547,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   $('#pause').innerHTML = img('bars', 24); $('#pause').onclick = () => mode === 'look' ? $('#end').hidden = false : pause(true); $('#back').onclick = () => pause(false);
   $('#quit').onclick = () => { if (duel) { const l = link; for (const t of [0, 200, 500]) setTimeout(() => l && l.send({ k: 'quit' }), t); link = null; setTimeout(() => l && l.close(), 900); } else store.set('save', null); toTitle(); };
   $('#again').onclick = () => duel ? again() : toTitle(); $('#leave').onclick = () => $('#quit').onclick(); $('#look').onclick = () => { $('#end').hidden = true; };
+  $('#share').onclick = () => Record.share().then(r => { if (r === 'saved') $('#share').textContent = 'Saved as reign-match.txt'; });
   const labels = () => { $('#tmusic').textContent = 'Music ' + (Music.on.music ? 'on' : 'off'); $('#tsound').textContent = 'Sounds ' + (Music.on.sound ? 'on' : 'off'); };
   for (const k of ['music', 'sound']) { if (store.get(k) === '0') Music.set(k, false); $('#t' + k).onclick = () => { Music.set(k, !Music.on[k]); store.set(k, Music.on[k] ? '1' : '0'); labels(); }; }
   document.addEventListener('visibilitychange', () => {
@@ -554,7 +560,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 24, PROTO = 24, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 25, PROTO = 25, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -619,7 +625,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       if (m.k === 't') { if (['farmer', 'spear', 'archer', 'knight', 'trebuchet', ...Sim.DEALS].includes(m.t)) Sim.train(S, side, m.t); return; }
       const o = m.o || {}, ids = Array.isArray(m.ids) ? m.ids.filter(i => { const u = typeof i === 'number' && Sim.entity(S, i); return u && u.side === side; }).slice(0, 30) : [], t = o.kind === 'attack' && Sim.entity(S, o.tid);
       if (o.kind === 'go' && isFinite(o.x) && isFinite(o.y)) Sim.issue(S, side, ids, { kind: 'go', x: clamp(+o.x, 8, WW - 8), y: clamp(+o.y, 8, WH - 8) });
-      else if (t && foes(t.side, side)) Sim.issue(S, side, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join' || o.kind === 'tower' && ids.length === 1 || o.kind === 'out') Sim.issue(S, side, ids, { kind: o.kind });
+      else if (t && foes(t.side, side)) Sim.issue(S, side, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join' || o.kind === 'tower' && ids.length === 1 || o.kind === 'out' || o.kind === 'stance') Sim.issue(S, side, ids, { kind: o.kind, v: o.v === 'a' ? 'a' : 'd' });
     }
   }
   function gone(who, f) {                             // a guest gave up
@@ -736,7 +742,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const held = duel && talk(now), live = !held && (mode === 'play' || duel && mode === 'menu');
     if (live) {
       acc += dt;
-      while (acc >= Sim.STEP) { acc -= Sim.STEP; if (duel && !duel.host) guess(); else { S.sides.forEach((p, i) => { if (p.bot || p.sub) AI.run(S, i); }); Sim.step(S); } if (S.over) { acc = 0; break; } }
+      while (acc >= Sim.STEP) { acc -= Sim.STEP; if (duel && !duel.host) guess(); else { S.sides.forEach((p, i) => { if (p.bot || p.sub) AI.run(S, i); }); Sim.step(S); Record.tick(S); } if (S.over) { acc = 0; break; } }
       for (const id of sel) if (!Sim.entity(S, id)) sel.delete(id);
     }
     if (duel) relay(now);

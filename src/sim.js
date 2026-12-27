@@ -9,6 +9,7 @@
   const SEASON = 240, YEAR = SEASON * 4;   // one match is one 16 minute year
   const FREEZE = SEASON * 3 + 20;          // the river turns to ice
   const THAW = YEAR - 45;                  // the ice breaks
+  const LEASH = 64;                        // how far a defensive squad follows someone: 4 tiles
   const COMMAND = 108;                     // orders inside this radius are instant
   const RIDERS = 4, RIDER_SPEED = 95, RIDER_HP = 12, RIDER_RESPAWN = 25;
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
@@ -246,7 +247,7 @@
   function newMatch(opts) {
     opts = opts || {}; load(opts.map || 'duel');
     const level = opts.level == null ? 1 : opts.level, bots = opts.bots || [false, true], n = KEEPS.length;
-    const S = { v: 5, map, fog: opts.fog ? 1 : 0, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed: opts.seed || (Date.now() & 0x7fffffff), units: [], riders: [], events: [], over: null, river: 'flood',
+    const seed = opts.seed || (Date.now() & 0x7fffffff), S = { v: 5, seed0: seed, map, fog: opts.fog ? 1 : 0, markets: KEEPS.map(() => null), towers: [], t: 0, n: 10, seed, units: [], riders: [], events: [], over: null, river: 'flood',
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
@@ -265,6 +266,7 @@
     const d = TYPES[type], p = nearestOpen(x, y, S.river);
     const u = { id: ++S.n, side, type, x: p.x, y: p.y, hp: d.men * d.hp, max: d.men * d.hp, mode: 'hold', gx: p.x, gy: p.y,
       path: [], tid: 0, foe: 0, fight: 0, stamp: 0, calm: 0, look: rnd(S) * 0.3, repath: 0, face: side & 1 ? 1 : -1, moving: false, cold: false, work: 0, field: -1 };
+    if (S.sides && !S.sides[side].bot && type !== 'king' && type !== 'farmer' && type !== 'trebuchet') u.stance = 'd';      // the computer's squads keep their old habits
     S.units.push(u); return u;
   }
   const kingOf = (S, s) => S.units.find(u => u.side === s && u.type === 'king');
@@ -348,6 +350,10 @@
     if (!king || S.over) return { near: 0, far: 0 };
     order = Object.assign({}, order, { stamp: ++S.n });
     const us = ids.map(i => entity(S, i)).filter(u => u && u.side === side && TYPES[u.type]);
+    if (order.kind === 'stance') {              // his captains see to this themselves, wherever they are: no rider needed
+      const men = us.filter(u => u.type !== 'king' && u.type !== 'farmer' && u.type !== 'trebuchet');
+      for (const u of men) { u.stance = order.v === 'a' ? 'a' : 'd'; u.prey = u.back = 0; } return { near: men.length, far: 0 };
+    }
     if (order.kind === 'attack') { const t = entity(S, order.tid); if (t) { order.x = t.x; order.y = t.y; } }      // where the target was seen
     if (order.kind === 'go') {
       // Give each squad its own place, so they do not all stand on one spot.
@@ -395,7 +401,7 @@
   }
   function obey(S, u, o) {
     if (o.stamp < u.stamp) return;             // an older order that arrived late
-    u.stamp = o.stamp; u.foe = 0; u.tid = 0;
+    u.stamp = o.stamp; u.foe = 0; u.tid = 0; if (u.stance) { u.prey = u.back = 0; u.ox = u.x; u.oy = u.y; }
     if (o.kind === 'tower') { u.mode = 'hold'; u.gx = u.x; u.gy = u.y; u.path = []; raise(S, u); return; }
     if (o.kind === 'attack' && u.type === 'trebuchet' && o.tid >= 5) return;      // nor do trebuchets fight men
     if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.lx = o.x; u.ly = o.y; u.path = []; u.repath = 0; return; }
@@ -533,11 +539,33 @@
       }
     }
     let foe = u.type === 'trebuchet' ? null : nearestFoe(S, u, d.aggro);
-    if (foe && u.mode === 'hold' && Math.hypot(foe.x - u.gx, foe.y - u.gy) > d.aggro + 45) foe = null;
+    if (u.stance === 'a') { foe = hunt(S, u, foe); if (foe === undefined) return; }
+    else if (u.stance === 'd') foe = guard(S, u, foe);
+    else if (foe && u.mode === 'hold' && Math.hypot(foe.x - u.gx, foe.y - u.gy) > d.aggro + 45) foe = null;
     if (!foe && u.mode === 'hold') { for (const k of S.keeps) if (foes(k.side, u.side) && k.hp > 0 && dist(k, u) < (u.type === 'trebuchet' ? d.range + 26 : d.range + 60)) foe = k; }
     if (!foe && u.mode === 'hold' && u.type !== 'trebuchet') { for (const m of S.markets.concat(S.towers)) if (m && foes(m.side, u.side) && dist(m, u) < d.range + 50) foe = m; }
     if (u.mode === 'attack' && !foe) foe = entity(S, u.tid);
     u.foe = foe ? foe.id : 0;
+  }
+  // Stances. Aggressive: once after somebody, a squad stays after him however far he runs, until he is dead, out of sight
+  // or it is told otherwise. In fog it goes on to where he was last seen, and it stays where the hunt ends.
+  function hunt(S, u, foe) {
+    const t = u.prey ? entity(S, u.prey) : null, live = t && TYPES[t.type] && t.hp > 0 && !t.inside;
+    if (live && spots(S, u.side, t)) { u.lx = t.x; u.ly = t.y; if (!foe || dist(foe, u) > TYPES[u.type].range) foe = t; }
+    else if (live && !foe && u.mode === 'hold') { const p = nearestOpen(u.lx, u.ly, S.river); u.prey = u.foe = 0; u.mode = 'go'; u.gx = p.x; u.gy = p.y; u.path = findPath(u.x, u.y, p.x, p.y, S.river); return undefined; }
+    u.prey = foe ? foe.id : 0;
+    if (foe) { u.lx = foe.x; u.ly = foe.y; if (u.mode === 'hold') { u.gx = u.x; u.gy = u.y; } }
+    return foe;
+  }
+  // Defensive: it follows somebody no more than a few tiles from its post, or from its road, then turns back.
+  // On the way back it still fights whoever comes within reach.
+  function guard(S, u, foe) {
+    const hold = u.mode === 'hold', near = foe && dist(foe, u) <= TYPES[u.type].range;
+    if (!foe && !u.back) { u.ox = u.x; u.oy = u.y; return foe; }
+    const x = hold ? u.gx : u.ox == null ? u.x : u.ox, y = hold ? u.gy : u.oy == null ? u.y : u.oy, off = Math.hypot(u.x - x, u.y - y);
+    if (u.back) { if (hold ? off < 14 : S.t > u.back) { u.back = 0; u.ox = u.x; u.oy = u.y; } else return near ? foe : null; }
+    if (off > LEASH && !near) { u.back = S.t + 4; return null; }
+    return foe;
   }
   function nearestFoe(S, u, r, noKing) {
     let best = null, bd = r;
@@ -677,7 +705,7 @@
   }
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { homeSide, mends, T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
+  const api = { LEASH, homeSide, mends, T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });
