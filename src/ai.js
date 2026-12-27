@@ -59,6 +59,7 @@
     const wet = u => { const v = Sim.tileAt(u.x, u.y); return v === Sim.RIVER || v === Sim.FORD; };
 
     // 1. Defend: answer the most dangerous intruder near something we own.
+    const hard = level === 2;                               // the hard king keeps his army in one body
     const engines = mine.filter(u => u.type === 'trebuchet'), free = new Set(mine.filter(u => u.type !== 'trebuchet'));
     const posts = S.villages.filter(v => v.owner === side).map(v => ({ x: v.x, y: v.y, r: 125, w: 1, k: 'v' + v.i }));
     posts.push({ x: keep.x, y: keep.y, r: 190, w: 3, k: 'keep' });
@@ -66,10 +67,10 @@
     const alarms = posts.map(p => ({ p, us: near(p, theirs, p.r) })).filter(a => a.us.length)
       .sort((a, b) => sum(b.us) * b.p.w - sum(a.us) * a.p.w);
     for (const a of alarms) {
-      const need = sum(a.us) * 1.35, team = []; let have = 0;
+      const need = sum(a.us) * (hard ? 2.2 : 1.35), team = []; let have = 0;
       const pool = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id) || a.p.k === 'keep').sort((x, y) => dist(x, a.p) - dist(y, a.p));
       for (const u of pool) { if (have >= need) break; team.push(u); have += Sim.powerOf(u); }
-      if (have < sum(a.us) * 0.55 && a.p.k !== 'keep' && a.p.k !== 'ally') {     // hopeless: save the men
+      if (have < sum(a.us) * (hard ? 0.85 : 0.55) && a.p.k !== 'keep' && a.p.k !== 'ally') {     // hopeless: save the men
         tell(team, { kind: 'back' }, 'home', 10); team.forEach(u => free.delete(u)); continue;
       }
       const worry = u => dist(u, a.p) - (u.type === 'trebuchet' ? 1000 : 0), t = a.us.slice().sort((x, y) => worry(x) - worry(y))[0];   // wreck siege engines first
@@ -86,7 +87,7 @@
     let known = sum(theirs.filter(u => u.type !== 'king'));
     if (S.fog) {
       const memo = ai.memo = ai.memo || {}; known = 0;
-      for (const u of theirs) if (u.type !== 'king') memo[u.id] = { p: Sim.powerOf(u), t: S.t };
+      for (const u of theirs) if (u.type !== 'king') memo[u.id] = { p: Sim.powerOf(u), t: S.t, k: u.type };
       for (const i in memo) if (S.t - memo[i].t > 75) delete memo[i]; else known += memo[i].p;
       known = Math.max(known, sum(mine) * 0.75 * against);
     }
@@ -98,8 +99,10 @@
       if (!us.length || !goal || sum(us) < w.start * (w.kind === 'keep' ? 0.3 : 0.45) || sum(us) < sum(foesNear) * 0.5 || (iceSoon && w.kind !== 'village')) {
         tell(us, { kind: 'back' }, 'home'); ai.wave = null; ai.rest = S.t + [80, 42, 26][level];
       } else {
+        if (hard && w.stage === 'gather' && w.kind === 'village') for (const u of [...free]) if (!w.ids.includes(u.id) && u.hp > u.max * 0.6 && dist(u, w.gather) < 330) { w.ids.push(u.id); us.push(u); w.start += Sim.powerOf(u); }     // fresh squads fall in while the army forms up
         us.forEach(u => free.delete(u));
-        if (w.stage === 'gather') {
+        if (hard) lead(S, w, us, goal, foesNear, tell, side);
+        else if (w.stage === 'gather') {
           const g = w.gather;
           tell(us, { kind: 'go', x: g.x, y: g.y }, 'gather' + w.t);
           if (us.filter(u => dist(u, g) < 75).length >= us.length * 0.8 || S.t - w.t > 40) { w.stage = 'march'; w.go = S.t; }
@@ -119,7 +122,7 @@
         const enemyHolds = S.villages.filter(v => v.owner >= 0 && Sim.foes(v.owner, side)).length;
         // Two on two: join an ally who is already at the walls, and go for the same castle.
         const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
-        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.25 + 0.6 || enemyHolds === 0 || (late && strong > rival * 1.0 + 0.3) || joint || (four && late && strong > rival * 1.1));
+        const siege = S.t > [600, 480, 400][level] && (strong > rival * 1.25 + 0.6 || enemyHolds === 0 || (late && strong > rival * 1.0 + 0.3) || joint || (four && late && strong > rival * 1.1)) && (!hard || four || strong >= 7.5 || S.t > Sim.YEAR - 200 && strong >= 5);
         if (siege) for (const u of engines) pool.push(u);
         const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
@@ -135,14 +138,14 @@
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0]; if (!us) break;
       tell([us], { kind: 'go', x: v.x, y: v.y }, 'cap' + v.i, 4); free.delete(us);
     }
-    const watch = S.villages.filter(v => v.owner === side).sort((a, b) => dir * (b.y - a.y));
+    const watch = (hard ? [] : S.villages).filter(v => v.owner === side).sort((a, b) => dir * (b.y - a.y));
     for (const v of watch) {
       if (free.size < 2) break;
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0];
       tell([us], { kind: 'go', x: v.x, y: v.y + dir * 8 }, 'watch' + v.i, 25); free.delete(us);
     }
     for (const u of [...free]) if (u.hp < u.max * 0.7 && u.type !== 'trebuchet') {           // the wounded rest at the nearest safe village
-      const v = S.villages.filter(v => v.owner >= 0 && !Sim.foes(v.owner, side) && !near(v, theirs, 150).length).sort((a, b) => dist(a, u) - dist(b, u))[0];
+      const v = S.villages.filter(v => Sim.mends(S, side, v) && !near(v, theirs, 150).length).sort((a, b) => dist(a, u) - dist(b, u))[0];
       if (v) { if (dist(u, v) > 42) tell([u], { kind: 'go', x: v.x, y: v.y + dir * 8 }, 'rest' + v.i, 8); free.delete(u); }
     }
     const idle = [...free].filter(u => dist(u, keep) > 170);
@@ -169,6 +172,24 @@
     }
   }
 
+  // The hard king's marches: everyone gathers first, slow squads set out before fast ones so that all
+  // arrive together, and after each village the army closes up again before it goes on.
+  function lead(S, w, us, goal, foesNear, tell, side) {
+    const spot = goal.keep || goal, name = goal.keep ? 'k' + goal.keep.id : 'v' + goal.i, order = goal.keep ? { kind: 'attack', tid: goal.keep.id } : { kind: 'go', x: goal.x, y: goal.y };
+    if (w.leg !== name) {
+      if (w.leg) { const c = center(us); w.gather = Sim.nearestOpen(c.x, c.y, S.river); w.stage = 'gather'; w.t = S.t; }
+      w.leg = name;
+    }
+    const g = w.gather, eta = u => dist(u, spot) * 1.15 / Sim.TYPES[u.type].speed;
+    if (w.stage === 'gather' && !foesNear.length) {
+      const late = us.filter(u => dist(u, g) > 70);
+      if (late.length && S.t - w.t < 45) { tell(us, { kind: 'go', x: g.x, y: g.y }, 'gather' + name + (w.t | 0)); return; }
+    }
+    if (w.stage === 'gather') { w.stage = 'march'; w.go = S.t; w.eta = {}; const most = Math.max(...us.map(eta)); for (const u of us) w.eta[u.id] = most - eta(u); }
+    const off = us.filter(u => foesNear.length || S.t - w.go >= (w.eta[u.id] || 0) - 1);
+    if (off.length) tell(off, order, 'go' + name + (w.go | 0));
+  }
+
   function center(us) { return { x: us.reduce((n, u) => n + u.x, 0) / us.length, y: us.reduce((n, u) => n + u.y, 0) / us.length }; }
   function target(S, side, w) {
     const me = S.keeps[side], stall = w.burn && Sim.entity(S, w.burn); if (stall) return { keep: stall };
@@ -189,6 +210,11 @@
       const n = t => theirs.filter(u => u.type === t).length + 0.6;
       const w = { spear: n('knight') * 1.3 + 0.5, archer: n('spear') * 1.1, knight: n('archer') * 1.2 };
       if (mine.filter(u => u.type === 'spear').length < 2) w.spear += 1.5;
+      if (level === 2) {                                    // archers at the core, knights beside them, and an answer to what he has seen
+        const seen = {}; for (const i in ai.memo || {}) if (!theirs.some(u => u.id == i)) seen[ai.memo[i].k] = (seen[ai.memo[i].k] || 0) + 1;
+        const m = t => theirs.filter(u => u.type === t).length + (seen[t] || 0);
+        w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 1.2; w.spear = 0.6 + (S.t < 150 ? Math.max(2, m('knight')) : m('knight')) * 3;   // everyone is known to start with two squads of knights
+      }
       let r = Sim.rnd(S) * (w.spear + w.archer + w.knight);
       ai.want = (r -= w.spear) < 0 ? 'spear' : (r -= w.archer) < 0 ? 'archer' : 'knight';
     }

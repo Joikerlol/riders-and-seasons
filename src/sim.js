@@ -55,7 +55,7 @@
   // south, 1 and 3 in the north: two sides are on one team when both are even
   // or both are odd.
   const MAPS = {
-    duel: { W: 36, H: 60, players: 2, bridges: [17], fords: [5, 29], wave: [0.28, 2.2],
+    duel: { W: 36, H: 60, players: 2, bridges: [17, 29], fords: [5], wave: [0.28, 2.2],
       keeps: [[17.5, 52]], homes: [0], mines: [[23, 37]],
       villages: [['Ashby', 8, 45], ['Oakham', 27, 42], ['Millbrook', 12, 35]], north: ['Thorne', 'Westerly', 'Fenwick'],
       roads: [[[17.5, 53], [17.5, 47], [17.5, 40], [17.5, 29.5]], [[17.5, 48], [13, 47], [8, 46]], [[17.5, 45], [22, 44], [27, 43]],
@@ -255,9 +255,8 @@
     for (let s = 0; s < n; s++) {
       const k = S.keeps[s], d = dirOf(s);
       addUnit(S, s, 'king', k.x, k.y + d * 66);
-      addUnit(S, s, 'spear', k.x - 34, k.y + d * 78);
-      addUnit(S, s, 'spear', k.x + 34, k.y + d * 78);
-      addUnit(S, s, 'archer', k.x, k.y + d * 102);
+      addUnit(S, s, 'knight', k.x - 34, k.y + d * 90);          // knights only: the rest of the army, or more workers, is his first choice
+      addUnit(S, s, 'knight', k.x + 34, k.y + d * 90);
       toField(S, addUnit(S, s, 'farmer', k.x - d * 44, k.y + d * 34), k);
     }
     return S;
@@ -480,7 +479,9 @@
   }
   // Squads mend only inside a village of their own team, the king only in his castle.
   // How fast a unit recovers where it stands: soldiers in their team's villages, or half as fast at their own castle; the king only inside it.
-  const restAt = (S, u) => u.type === 'king' ? (u.inside ? 1 : 0) : S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 50) ? 1 :
+  // Supply lines: villages across the river belong to you, but nothing to heal with reaches them.
+  const homeSide = (side, p) => dirOf(side) * (WH / 2 - p.y) > 0, mends = (S, side, v) => v.owner >= 0 && !foes(v.owner, side) && homeSide(side, v);
+  const restAt = (S, u) => u.type === 'king' ? (u.inside ? 1 : 0) : S.villages.some(v => mends(S, u.side, v) && dist(u, v) < 50) ? 1 :
     u.type !== 'farmer' && S.keeps[u.side].hp > 0 && dist(u, S.keeps[u.side]) < 110 ? 0.5 : 0;
   function supplied(S, u) {
     return S.keeps.some(k => k.hp > 0 && !foes(k.side, u.side) && dist(u, k) < 190) || S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 120);
@@ -676,7 +677,7 @@
   }
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
-  const api = { T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
+  const api = { homeSide, mends, T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
     GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });
