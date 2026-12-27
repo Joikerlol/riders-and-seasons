@@ -213,7 +213,7 @@
       if (level === 2) {                                    // archers at the core, knights beside them, and an answer to what he has seen
         const seen = {}; for (const i in ai.memo || {}) if (!theirs.some(u => u.id == i)) seen[ai.memo[i].k] = (seen[ai.memo[i].k] || 0) + 1;
         const m = t => theirs.filter(u => u.type === t).length + (seen[t] || 0);
-        w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 1.2; w.spear = 0.6 + m('knight') * 1.5;
+        w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 1.2; w.spear = 0.6 + (S.t < 150 ? Math.max(2, m('knight')) : m('knight')) * 3;   // everyone is known to start with two squads of knights
       }
       let r = Sim.rnd(S) * (w.spear + w.archer + w.knight);
       ai.want = (r -= w.spear) < 0 ? 'spear' : (r -= w.archer) < 0 ? 'archer' : 'knight';

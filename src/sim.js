@@ -255,9 +255,8 @@
     for (let s = 0; s < n; s++) {
       const k = S.keeps[s], d = dirOf(s);
       addUnit(S, s, 'king', k.x, k.y + d * 66);
-      addUnit(S, s, 'spear', k.x - 34, k.y + d * 78);
-      addUnit(S, s, 'spear', k.x + 34, k.y + d * 78);
-      addUnit(S, s, 'archer', k.x, k.y + d * 102);
+      addUnit(S, s, 'knight', k.x - 34, k.y + d * 90);          // knights only: the rest of the army, or more workers, is his first choice
+      addUnit(S, s, 'knight', k.x + 34, k.y + d * 90);
       toField(S, addUnit(S, s, 'farmer', k.x - d * 44, k.y + d * 34), k);
     }
     return S;

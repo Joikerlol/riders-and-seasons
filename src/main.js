@@ -445,7 +445,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function firstTip() {                               // points at the nearest free village
     const k = S.keeps[ME], v = S.villages.filter(v => v.owner < 0).sort((a, b) => Sim.dist(a, k) - Sim.dist(b, k))[0]; if (!v) return 'Tap a squad, then tap where it should go.';
     const x = v.x - k.x, y = v.y - k.y, way = (Math.abs(y) > Math.abs(x) * 0.4 ? (y < 0 ? 'north' : 'south') : ''), side = Math.abs(x) > Math.abs(y) * 0.4 ? (x < 0 ? 'west' : 'east') : '';
-    return `Tap a squad of spearmen, then tap the village of ${v.name} to the ${way && side ? way + '-' + side : way || side}. Holding it brings gold and room for more squads.`;
+    return `Tap a squad of knights, then tap the village of ${v.name} to the ${way && side ? way + '-' + side : way || side}. Holding it brings gold and room for more squads.`;
   }
   function tip() {
     const el = $('#tip'); if (!tips.on || tips.i >= TIPS.length || S.over) { el.hidden = true; return; }
@@ -554,7 +554,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 23, PROTO = 23, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 24, PROTO = 24, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
