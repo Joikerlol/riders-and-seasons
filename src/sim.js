@@ -458,12 +458,14 @@
       const p = S.sides[u.side], home = supplied(S, u);
       u.cold = u.type !== 'king' && u.type !== 'farmer' && q === 3 && !home;
       if (u.type !== 'king' && u.type !== 'farmer' && (p.hungry || u.cold)) u.hp -= u.max * (p.hungry ? 0.004 : 0) * dt + u.max * (u.cold ? 0.0035 : 0) * dt;
-      else u.heal = !u.fight && u.hp < u.max && heals(S, u);
-      if (u.heal && !(p.hungry && u.type !== 'king')) u.hp = Math.min(u.max, u.hp + u.max * 0.018 * dt);
+      else u.heal = !u.fight && u.hp < u.max && restAt(S, u);
+      if (u.heal && !(p.hungry && u.type !== 'king')) u.hp = Math.min(u.max, u.hp + u.max * 0.018 * u.heal * dt);
     }
   }
   // Squads mend only inside a village of their own team, the king only in his castle.
-  const heals = (S, u) => u.type === 'king' ? !!u.inside : S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 50);
+  // How fast a unit recovers where it stands: soldiers in their team's villages, or half as fast at their own castle; the king only inside it.
+  const restAt = (S, u) => u.type === 'king' ? (u.inside ? 1 : 0) : S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 50) ? 1 :
+    u.type !== 'farmer' && S.keeps[u.side].hp > 0 && dist(u, S.keeps[u.side]) < 110 ? 0.5 : 0;
   function supplied(S, u) {
     return S.keeps.some(k => k.hp > 0 && !foes(k.side, u.side) && dist(u, k) < 190) || S.villages.some(v => v.owner >= 0 && !foes(v.owner, u.side) && dist(u, v) < 120);
   }
