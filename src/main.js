@@ -311,9 +311,10 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       lastTap = { id: own.id, t: now }; dirty = true; Music.play('pick'); return;
     }
     if (!sel.size) { if (shop) { shop = false; dirty = true; } return; }
-    const farm = [...sel].every(i => { const u = Sim.entity(S, i); return u && u.type === 'farmer'; }) && (Sim.FIELDS.find(f => Math.abs(f.x - p.x) < 22 && Math.abs(f.y - p.y) < 25) || (m => m && Sim.FIELDS.find(f => f.gold && f.side === m.side && !S.units.some(u => u.field === Sim.FIELDS.indexOf(f))))(Sim.MINES.find(m => Math.abs(m.x - p.x) < 30 && p.y > m.y - 38 && p.y < m.y + 12)));
+    const farm = [...sel].every(i => { const u = Sim.entity(S, i); return u && u.type === 'farmer'; }) && (Sim.FIELDS.find(f => Math.abs(f.x - p.x) < 22 && Math.abs(f.y - p.y) < 25) || (m => m && (Sim.FIELDS.find(f => f.gold && Math.hypot(f.x - m.x, f.y - m.y) < 40 && !S.units.some(u => u.field === Sim.FIELDS.indexOf(f))) || 'full'))(Sim.MINES.find(m => Math.abs(m.x - p.x) < 30 && p.y > m.y - 38 && p.y < m.y + 12)));
+    if (farm === 'full') return say('Both places at this mine are taken.');
     if (farm) {
-      if (!Sim.mayFarm(S, ME, farm)) return say(farm.gold ? 'That mine belongs to a rival.' : 'A rival holds that village. Take it before you farm there.');
+      if (!Sim.mayFarm(S, ME, farm)) return say('A rival holds that village. Take it before you farm there.');
       return order({ kind: 'go', x: farm.x, y: farm.y }, farm);
     }
     const v = S.villages.find(v => Math.hypot(v.x - p.x, v.y - 10 - p.y) < 28);
@@ -330,6 +331,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (duel && !duel.host && !tell({ k: 'o', ids, o })) return say('Waiting for the connection. The order was not sent.', 'bad');
     const r = Sim.issue(S, ME, ids, o); if (!r.near && !r.far) return;
     if (at) pings.push({ x: at.x, y: at.y, t: 0.6, c: o.kind === 'attack' ? '#ff8a72' : '#fff' });
+    if (o.kind === 'out') { say('Your king rides out of the castle.', '', king); go(king); }
     if (o.kind === 'attack' && ids.includes(king.id)) say('Your king charges!', 'bad', king);
     if (r.queued) say('No rider is free. The order waits for the next one.', '', king); else if (r.far) Music.play('rider');
     Music.play('order'); if (ids.some(i => i !== king.id)) tips.orders++; else tips.king = true;
@@ -371,8 +373,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     if (us.length) {
       const soldiers = us.some(u => u !== king && u.type !== 'farmer'), only = us.length === 1 ? us[0] : null, far = us.filter(u => u !== king && u.type !== 'farmer' && !Sim.inReach(S, ME, u)), from = u => Math.min(...Sim.posts(S, ME).map(p => Sim.dist(p, u)));
       const name = only ? (only === king ? 'The king' : `${TYPES[only.type].name}, ${Sim.menOf(only)} ${Sim.menOf(only) === 1 ? 'man' : 'men'}`).replace('Trebuchet, 1 man', 'Trebuchet').replace('Workers, ', only.type === 'farmer' && only.work >= 1 ? (digging(only) ? 'Mining gold, ' : 'Growing food, ') : 'Workers, ') : us.length + ' squads';
-      line = only === king ? (king.inside ? 'The king is safe inside. Tap to send him out.' : king.fight ? `The king is fighting: he takes ${Math.round((Sim.KING_OPEN - 1) * 100)}% more harm!` : king.mode === 'attack' ? 'The king is charging. Tap ground to stop him.' : 'The king: tap ground to ride, a foe to charge.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
-      h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="back">${only === king ? 'Go inside' : 'Fall back'}<small>${only === king ? 'Safe in the castle' : 'To the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
+      line = only === king ? (king.inside ? (king.hp < king.max ? `The king is inside, healing: ${Math.floor(king.hp / king.max * 100)}% health.` : 'The king is inside, at full health.') : king.fight ? `The king is fighting: he takes ${Math.round((Sim.KING_OPEN - 1) * 100)}% more harm!` : king.mode === 'attack' ? 'The king is charging. Tap ground to stop him.' : 'The king: tap ground to ride, a foe to charge.') : far.length ? `${name}: rider needs about ${Math.max(1, Math.round((Math.min(...far.map(from)) * 1.1 - 30) / Sim.RIDER_SPEED))} s` : `${name}: ${us.length > 1 || only.type !== 'trebuchet' ? 'obey' : 'obeys'} at once${only && soldiers && only.type !== 'trebuchet' && Sim.atHome(S, only) ? `. Home +${Math.round((Sim.HOME_HIT - 1) * 100)}%` : ''}`;
+      h = `<button data-a="${only === king ? 'find' : 'join'}">${only === king ? 'Find him' : 'Come to me'}<small>${only === king ? 'Centre the view' : 'Without fighting'}</small></button><button data-a="${only === king && king.inside ? 'out' : 'back'}">${only !== king ? 'Fall back' : king.inside ? 'Ride out' : 'Go inside'}<small>${only !== king ? 'To the castle' : king.inside ? 'Leave the castle' : 'Safe in the castle'}</small></button>${soldiers ? `<button data-a="tower" class="${S.sides[ME].gold < Sim.TOWER.cost || S.towers.filter(w => w.side === ME).length >= Sim.TOWER.most ? 'no' : ''}">Tower<small>${img('coin', 14)}${Sim.TOWER.cost}</small></button>` : ''}<button data-a="none">Cancel<small>Deselect</small></button>`;
     } else if (shop) {
       const no = k => Sim.whyNot(S, ME, k) ? 'no' : '', lot = Sim.MARKET.lot, close = '<button data-a="none">Close<small>Back to units</small></button>';
       if (!stall) { line = 'A market trades gold and food. Rivals can burn it.'; h = `<button data-t="market" class="wide ${no('market')}">Build a market<small>${img('coin', 14)}${Sim.MARKET.cost}, takes ${Sim.MARKET.time} s</small></button>` + close; }
@@ -405,7 +407,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const TIPS = [
     [() => tips.first, () => tips.orders > 0],
     ['Raise another squad below. Every village you hold lets you lead one more.', () => S.sides[ME].stat.trained > 0],
-    ['Workers grow food in fields or dig gold at your mine. Tap a team, then tap where they should work.', () => Sim.farmersOf(S, ME).length > 1 || clock - tips.at > 25],
+    ['Workers grow food in fields or dig gold at a mine. Tap a team, then tap where they should work.', () => Sim.farmersOf(S, ME).length > 1 || clock - tips.at > 25],
     ['Inside the king’s ring, troops obey at once. Send an order to a squad outside it and watch your rider go.', () => S.sides[ME].stat.sent > 0],
     ['Tap the king, then the ground, to move him up. A shorter ride means faster orders, but if he falls you lose.', () => tips.king],
     ['Now take the villages, watch the year bar, and be off the river before the ice breaks.', () => clock - tips.at > 14]
@@ -521,7 +523,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 18, PROTO = 18, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 19, PROTO = 19, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -586,7 +588,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       if (m.k === 't') { if (['farmer', 'spear', 'archer', 'knight', 'trebuchet', ...Sim.DEALS].includes(m.t)) Sim.train(S, side, m.t); return; }
       const o = m.o || {}, ids = Array.isArray(m.ids) ? m.ids.filter(i => { const u = typeof i === 'number' && Sim.entity(S, i); return u && u.side === side; }).slice(0, 30) : [], t = o.kind === 'attack' && Sim.entity(S, o.tid);
       if (o.kind === 'go' && isFinite(o.x) && isFinite(o.y)) Sim.issue(S, side, ids, { kind: 'go', x: clamp(+o.x, 8, WW - 8), y: clamp(+o.y, 8, WH - 8) });
-      else if (t && foes(t.side, side)) Sim.issue(S, side, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join' || o.kind === 'tower' && ids.length === 1) Sim.issue(S, side, ids, { kind: o.kind });
+      else if (t && foes(t.side, side)) Sim.issue(S, side, ids, { kind: 'attack', tid: t.id }); else if (o.kind === 'back' || o.kind === 'join' || o.kind === 'tower' && ids.length === 1 || o.kind === 'out') Sim.issue(S, side, ids, { kind: o.kind });
     }
   }
   function gone(who, f) {                             // a guest gave up

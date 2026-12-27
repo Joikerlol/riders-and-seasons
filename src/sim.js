@@ -288,7 +288,7 @@
     return { gold: GOLD_KEEP + GOLD_VILLAGE * o + GOLD_MINE * dig + GOLD_BEHIND * behind, food: HARVEST * SEASON_FOOD[q] * (busy.length - dig) - EAT * n };
   }
   const near2 = (S, side, x, y, d) => S.units.some(u => foes(u.side, side) && u.type !== 'farmer' && Math.hypot(u.x - x, u.y - y) < d);
-  function mayFarm(S, side, f) { if (f.gold) return !foes(f.side, side); const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
+  function mayFarm(S, side, f) { if (f.gold) return true; const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
   const taken = (S, i, but) => S.units.some(u => u.type === 'farmer' && u !== but && (u.field === i || u.mode === 'go' && Math.hypot(u.gx - FIELDS[i].x, u.gy - FIELDS[i].y) < 10));
   function freeField(S, side, x, y, reach, but, skip) {       // the nearest field these farmers could work
     let best = -1, bd = reach;
@@ -389,7 +389,8 @@
     if (o.kind === 'attack' && u.type === 'trebuchet' && o.tid >= 5) return;      // nor do trebuchets fight men
     if (o.kind === 'attack' && u.type !== 'farmer') { u.mode = 'attack'; u.tid = o.tid; u.path = []; u.repath = 0; return; }
     let g;
-    if (o.kind === 'go') { g = o.slots && o.slots[u.id] || o; u.calm = u.fight ? 4 : 0; u.mode = 'go'; }
+    if (o.kind === 'out') { if (u.type !== 'king' || !u.inside) return; g = doorstep(S, u.side); u.mode = 'go'; }
+    else if (o.kind === 'go') { g = o.slots && o.slots[u.id] || o; u.calm = u.fight ? 4 : 0; u.mode = 'go'; }
     else if (o.kind === 'attack') return;           // farmers do not fight
     else {
       const k = o.kind === 'back' ? S.keeps[u.side] : kingOf(S, u.side) || S.keeps[u.side];
@@ -475,6 +476,12 @@
   }
   // A king resting at his own castle is inside it. Nobody can touch him there
   // while it stands, his orders still carry, and he does not fight.
+  // Where a king rides out to: clear of the towers, so he can be seen, and away from any enemy at the gate.
+  function doorstep(S, side) {
+    const k = S.keeps[side], d = dirOf(side), far = p => Math.min(999, ...S.units.filter(u => foes(u.side, side) && u.type !== 'farmer').map(u => dist(u, p)));
+    const spots = [[0, d * 84], [-64, 0], [64, 0], [0, -d * 84]].map(([x, y]) => ({ x: k.x + x, y: k.y + y }));
+    return spots.find(p => far(p) > 130) || spots.sort((a, b) => far(b) - far(a))[0];
+  }
   const gate = (S, side) => ({ x: S.keeps[side].x, y: S.keeps[side].y + dirOf(side) * 36 });
   function think(S, u, dt) {
     if (u.type === 'king') { u.inside = S.keeps[u.side].hp > 0 && u.mode === 'hold' && !u.path.length && dist(u, gate(S, u.side)) < 14; if (u.inside) { u.foe = 0; return; } }
