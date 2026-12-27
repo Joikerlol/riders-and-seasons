@@ -13,7 +13,7 @@ To run it yourself, open `index.html` through any web server, for example `pytho
 - Tap a squad, then tap where it should go. Drag to look around and pinch to zoom.
 - Troops inside the king's ring obey at once. Others wait for a rider, who can be cut down on the way. Workers never need a rider.
 - Spearmen beat knights, knights beat archers, archers beat spearmen.
-- Workers either grow food in fields or dig gold at your mine near the river, and can switch at any time. The season multiplies the harvest (spring 2x, summer and autumn 1x, winter 0.5x) but not the mine. They cannot fight.
+- Workers either grow food in fields or dig gold at the mines near the river, and can switch at any time. The season multiplies the harvest (spring 2x, summer and autumn 1x, winter 0.5x) but not the mine. The mines are neutral: each has room for two teams, from any side. Workers cannot fight.
 - The side holding fewer villages earns extra gold until it catches up.
 - Squads heal only inside a village of their own team. A king resting at his castle is inside it: nobody can touch him there while it stands, his orders still carry, and it is the only place he heals.
 - Any squad can build a scout tower (80 gold, two at most) where it stands. Troops near it obey at once, riders to squads beyond it start there, and it warns of enemies. Rivals can burn it.

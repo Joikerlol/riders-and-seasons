@@ -48,7 +48,7 @@
       const F = Sim.FIELDS, digging = u.field >= 0 && F[u.field].gold, rate = Sim.income(S, side).food;
       const poor = me.food < 60 || me.food < 120 && rate < -0.4, rich = !poor && me.food > (q === 0 ? 110 : 150) && rate > -0.9;
       if (u.field >= 0 && !(digging ? poor : rich) || S.t < (u.shift || 0)) continue;
-      const pick = gold => { const bad = new Set(); F.forEach((f, i) => { if (!!f.gold !== gold || near(f, theirs, 170).length) bad.add(i); }); return Sim.freeField(S, side, keep.x, keep.y, 430, u, bad); };
+      const pick = gold => { const bad = new Set(); F.forEach((f, i) => { if (!!f.gold !== gold || near(f, theirs, 170).length) bad.add(i); }); return Sim.freeField(S, side, keep.x, keep.y, gold ? 640 : 430, u, bad); };
       let i = pick(rich); if (i < 0 && u.field < 0) i = pick(!rich);
       if (i >= 0) { u.shift = S.t + 25; tell([u], { kind: 'go', x: F[i].x, y: F[i].y }, 'work' + i + (S.t / 25 | 0), 3); }
     }
