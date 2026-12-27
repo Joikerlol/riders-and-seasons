@@ -12,7 +12,7 @@
     ai.next = S.t + [6, 3, 2][level];
     ai.told = ai.told || {};
     const king = Sim.kingOf(S, side), keep = S.keeps[side]; if (!king) return;
-    const mine = Sim.squadsOf(S, side), theirs = S.units.filter(u => Sim.foes(u.side, side) && u.type !== 'farmer'), ally = Sim.allyOf(S, side);
+    const mine = Sim.squadsOf(S, side), theirs = S.units.filter(u => Sim.foes(u.side, side) && u.type !== 'farmer' && Sim.spots(S, side, u)), ally = Sim.allyOf(S, side);
     const q = Sim.seasonAt(S.t), dir = Sim.dirOf(side), against = S.sides.filter((p, s) => !p.out && Sim.foes(s, side)).length || 1;
     const near = (p, list, r) => list.filter(u => dist(u, p) < r);
     const sum = l => l.reduce((n, u) => n + Sim.powerOf(u), 0);
@@ -48,7 +48,8 @@
       const F = Sim.FIELDS, digging = u.field >= 0 && F[u.field].gold, rate = Sim.income(S, side).food;
       const poor = me.food < 60 || me.food < 120 && rate < -0.4, rich = !poor && me.food > (q === 0 ? 110 : 150) && rate > -0.9;
       if (u.field >= 0 && !(digging ? poor : rich) || S.t < (u.shift || 0)) continue;
-      const pick = gold => { const bad = new Set(); F.forEach((f, i) => { if (!!f.gold !== gold || near(f, theirs, 170).length) bad.add(i); }); return Sim.freeField(S, side, keep.x, keep.y, gold ? 640 : 430, u, bad); };
+      // The far mines only once we hold ground there.
+      const pick = gold => { const bad = new Set(); F.forEach((f, i) => { if (!!f.gold !== gold || near(f, theirs, 170).length) bad.add(i); }); return Sim.freeField(S, side, keep.x, keep.y, gold && S.villages.some(v => v.owner >= 0 && !Sim.foes(v.owner, side) && dir * (mid - v.y) < 0) ? 640 : 430, u, bad); };
       let i = pick(rich); if (i < 0 && u.field < 0) i = pick(!rich);
       if (i >= 0) { u.shift = S.t + 25; tell([u], { kind: 'go', x: F[i].x, y: F[i].y }, 'work' + i + (S.t / 25 | 0), 3); }
     }
@@ -76,8 +77,20 @@
       team.forEach(u => free.delete(u));
     }
 
+    // Enemy workers on our side of the river take our fields and mines: run them off.
+    const thief = S.units.filter(u => u.type === 'farmer' && Sim.foes(u.side, side) && dir * (mid - u.y) > 20 && Sim.spots(S, side, u)).sort((a, b) => dist(a, keep) - dist(b, keep))[0];
+    if (thief) { const us = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id)).sort((a, b) => dist(a, thief) - dist(b, thief))[0]; if (us) { tell([us], { kind: 'attack', tid: thief.id }, 'thief' + thief.id, 4); free.delete(us); } }
+
     // 2. Attack in waves, once strong enough.
-    const total = sum(mine), rival = sum(theirs.filter(u => u.type !== 'king')) / against;
+    // In fog he goes by the squads he has seen lately, and never thinks a rival much weaker than himself without a look.
+    let known = sum(theirs.filter(u => u.type !== 'king'));
+    if (S.fog) {
+      const memo = ai.memo = ai.memo || {}; known = 0;
+      for (const u of theirs) if (u.type !== 'king') memo[u.id] = { p: Sim.powerOf(u), t: S.t };
+      for (const i in memo) if (S.t - memo[i].t > 75) delete memo[i]; else known += memo[i].p;
+      known = Math.max(known, sum(mine) * 0.75 * against);
+    }
+    const total = sum(mine), rival = known / against;
     if (ai.wave) {
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);

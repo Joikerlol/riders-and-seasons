@@ -13,6 +13,7 @@
   let ME = 0;                                         // which side this player leads: even sides are the south team, odd the north
   let shop = false;                                   // is the market panel open?
   let four = false;                                   // two on two?
+  let fog = true;                                     // fog of war in the next match?
   let link = null, duel = null;                       // the connection to a friend, and the match played over it
   const cam = { x: WW / 2, y: WH * 0.8, s: 0, to: null }, tips = { on: true, i: 0, at: 0, orders: 0, king: false };
   const store = { get(k) { try { return localStorage.getItem('rs-' + k); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('rs-' + k) : localStorage.setItem('rs-' + k, v); } catch (e) {} } };
@@ -94,10 +95,32 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const k of S.keeps) if (k.aim && Math.random() < dt * 9) { const u = Sim.entity(S, k.aim); if (u) { shoot(k.x + (Math.random() - 0.5) * 44, k.y - 34, u.x + (Math.random() - 0.5) * 16, u.y - 4); near(k) && Music.play('arrow'); } }
     for (const l of [fallen, shots, pings, puffs]) { for (const o of l) o.t -= dt; for (let i = l.length; i--;) if (l[i].t <= 0) l.splice(i, 1); }
   }
+  // Fog of war: is this enemy out of sight? A little slack keeps men at the edge from flickering.
+  let lit = new Set();
+  const foggy = () => !!S.fog && !S.over && mode !== 'look';
+  function watch() { const l = new Set(); if (foggy()) for (const u of S.units.concat(S.riders)) if (foes(u.side, ME) && Sim.spots(S, ME, u, lit.has(u.id) ? 12 : 0)) l.add(u.id); lit = l; }
+  const hidden = u => foggy() && foes(u.side, ME) && !lit.has(u.id);
+  const CELL = 8, shade = { w: 0, h: 0, now: null, goal: null, c: null, at: -9, on: false };
+  function drawFog(dt) {
+    const w = WW / CELL, h = WH / CELL, f = foggy();
+    if (shade.w !== w || shade.h !== h || shade.map !== S.map) { Object.assign(shade, { w, h, map: S.map, now: new Float32Array(w * h).fill(-1), goal: new Float32Array(w * h), c: Art.canvas(w, h), at: -9 }); shade.g = shade.c.getContext('2d'); shade.img = shade.g.createImageData(w, h); }
+    if (!f && !shade.on) return;
+    if (Math.abs(clock - shade.at) > 0.12) {
+      shade.at = clock; const goal = shade.goal.fill(f ? 1 : 0);
+      if (f) Sim.eyes(S, ME, (o, r) => {               // fully clear inside, then a soft edge
+        const a = Math.max(0, (o.x - r - 14) / CELL | 0), b = Math.min(w - 1, (o.x + r + 14) / CELL | 0), c = Math.max(0, (o.y - r - 14) / CELL | 0), d = Math.min(h - 1, (o.y + r + 14) / CELL | 0);
+        for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) { const k = (Math.hypot(x * CELL + 4 - o.x, y * CELL + 4 - o.y) - r + 10) / 24; if (k < goal[y * w + x]) goal[y * w + x] = Math.max(0, k); }
+      });
+      const step = dt ? 0.34 : 1, now = shade.now, px = shade.img.data; let any = false;
+      for (let i = 0; i < goal.length; i++) { now[i] = now[i] < 0 ? goal[i] : now[i] + (goal[i] - now[i]) * step; if (now[i] < 0.01) now[i] = 0; else any = true; px[i * 4] = 34; px[i * 4 + 1] = 20; px[i * 4 + 2] = 44; px[i * 4 + 3] = now[i] * 138; }
+      shade.g.putImageData(shade.img, 0, 0); shade.on = any;
+    }
+    g.imageSmoothingEnabled = true; g.drawImage(shade.c, 0, 0, WW, WH); g.imageSmoothingEnabled = false;
+  }
   const digging = u => u.field >= 0 && !!(Sim.FIELDS[u.field] || {}).gold, job = u => digging(u) ? 'coin' : 'food';
   const onBridge = x => Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
   const near = u => Math.abs(u.x - cam.x) < vw / 2 + 20 && Math.abs(u.y - cam.y) < vh / 2 + 20;
-  function drop(m, p) { if (fallen.length < 90) fallen.push({ x: p.x + (Math.random() - 0.5) * 9, y: p.y + (Math.random() - 0.5) * 12, side: m.side, horse: m.type === 'knight' || m.type === 'king', t: 9 }); }
+  function drop(m, p) { if (foggy() && foes(m.side, ME) && !Sim.spots(S, ME, p, 20)) return; if (fallen.length < 90) fallen.push({ x: p.x + (Math.random() - 0.5) * 9, y: p.y + (Math.random() - 0.5) * 12, side: m.side, horse: m.type === 'knight' || m.type === 'king', t: 9 }); }
   function shoot(x, y, tx, ty) { if (shots.length < 160) { const d = 0.25 + Math.hypot(tx - x, ty - y) / 260; shots.push({ x, y, tx, ty, d, t: d }); } }
 
   // -------------------------------------------------------------- drawing
@@ -114,7 +137,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (let i = gap - off % gap; i < d; i += gap) g.fillRect(x0 + (x1 - x0) * i / d | 0, y0 + (y1 - y0) * i / d | 0, 2, 2);
   }
   function route(from, path, col, gap, moving) { let p = from; for (const q of path) { dots(p.x, p.y, q.x, q.y, col, moving ? clock * 18 : 0, gap); p = q; } return p; }
-  const goalOf = (o, id) => o.kind === 'go' ? o.slots && o.slots[id] || o : o.kind === 'attack' ? Sim.entity(S, o.tid) : o.kind === 'back' ? S.keeps[ME] : Sim.kingOf(S, ME);
+  const goalOf = (o, id) => o.kind === 'go' ? o.slots && o.slots[id] || o : o.kind === 'attack' ? (t => t && TYPES[t.type] && hidden(t) ? o : t)(Sim.entity(S, o.tid)) : o.kind === 'back' ? S.keeps[ME] : Sim.kingOf(S, ME);
 
   function draw(dt) {
     const q = Sim.seasonAt(S.t), key = S.map + q + S.river;
@@ -130,6 +153,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       for (let y = y0 >> 4; y < y1 / 16; y++) for (let x = x0 >> 4; x < x1 / 16; x++) if (Sim.hash(x * 7, y * 3) > fade.t) g.drawImage(fade.c, x * 16, y * 16, 16, 16, x * 16, y * 16, 16, 16);
       if (fade.t > 1) fade = null;
     }
+    watch();
     const onSnow = q === 3, sees = (x, y, m) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
     if (S.river !== 'ice') {                          // glints drifting downstream
       g.fillStyle = 'rgba(225,242,250,.75)';
@@ -166,8 +190,8 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const m of Sim.MINES) if (sees(m.x, m.y, 50)) list.push({ y: m.y + 4, mine: m });
     for (const w of S.towers) if (sees(w.x, w.y, 60)) list.push({ y: w.y + 4, w });
     for (const v of S.villages) if (sees(v.x, v.y, 80)) { list.push({ y: v.y - 22, v }); list.push({ y: v.y + 1, f: v }); }
-    for (const u of S.units) { const m = men.get(u.id); if (m && !u.inside && sees(u.x, u.y, 40)) for (const o of m.l) list.push({ y: o.y, o, u }); }
-    for (const r of S.riders) if (sees(r.x, r.y, 20)) list.push({ y: r.y, r });
+    for (const u of S.units) { const m = men.get(u.id); if (m && !u.inside && sees(u.x, u.y, 40) && !hidden(u)) for (const o of m.l) list.push({ y: o.y, o, u }); }
+    for (const r of S.riders) if (sees(r.x, r.y, 20) && !hidden(r)) list.push({ y: r.y, r });
     list.sort((a, b) => a.y - b.y);
     for (const u of S.units) if (sel.has(u.id) && !u.inside) { const w = u.type === 'king' ? 13 : u.type === 'knight' ? 30 : u.type === 'farmer' || u.type === 'trebuchet' ? 19 : 25, h = w * 0.62; g.fillStyle = BASE.g; for (let i = 0; i < 48; i++) g.fillRect(u.x + Math.cos(i / 48 * 6.283) * w | 0, u.y + Math.sin(i / 48 * 6.283) * h | 0, 2, 2); }
     const beat = Math.floor(clock * 7);
@@ -187,14 +211,15 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       else if (e.r) { const r = e.r, s = Art.sprites[r.side].rider[beat % 2][r.face > 0 ? 0 : 1]; box(g, r.x - 7 | 0, r.y - 1 | 0, 14, 2, 'rgba(42,27,46,.3)'); g.drawImage(s, r.x - 11 | 0, r.y - 18 - beat % 2 | 0); if (!r.back) g.drawImage(icon.scroll, r.x - 4 | 0, r.y - 29 | 0); }
       else { const o = e.o, u = e.u, s = Art.sprites[u.side][u.type][u.type === 'trebuchet' ? (o.fired ? 1 : 0) : o.go ? (beat + (o.x | 0)) % 2 : 0][o.face > 0 ? 0 : 1], big = s.width > 12, wide = s.width > 30 ? 26 : big ? 14 : 8; box(g, o.x - wide / 2 | 0, o.y - 1 | 0, wide, 2, 'rgba(42,27,46,.3)'); g.drawImage(s, o.x - s.width / 2 | 0, o.y - s.height + 1 | 0); }
     }
-    for (const u of S.units) if (u.inside && sees(u.x, u.y, 90)) {           // a crown above the castle: the king is at home
+    drawFog(dt);
+    for (const u of S.units) if (u.inside && sees(u.x, u.y, 90) && !hidden(u)) {           // a crown above the castle: the king is at home
       const k = S.keeps[u.side], x = k.x - 7 | 0, y = k.y - 78 + (calm ? 0 : Math.sin(clock * 2) * 1.5) | 0; box(g, x - 1, y - 1, 17, 11, DARK); for (const [a, b, w, h] of [[0, 2, 3, 7], [6, 0, 3, 9], [12, 2, 3, 7], [0, 6, 15, 3]]) box(g, x + a, y + b, w, h, BASE.g); box(g, x, y + 7, 15, 1, '#b87f28'); box(g, x + 7, y + 6, 1, 1, TEAM[u.side].T);
       if (u.hp < u.max) meter(x - 3, y + 11, 21, u.hp / u.max, u.side);
     }
-    for (const u of S.units) if (!u.inside && sees(u.x, u.y, 40)) {
+    for (const u of S.units) if (!u.inside && sees(u.x, u.y, 40) && !hidden(u)) {
       const y = u.y - (u.type === 'king' ? 27 : u.type === 'knight' ? 31 : u.type === 'trebuchet' ? 40 : 28);
       if (u.type !== 'king' && u.type !== 'farmer' || u.hp < u.max) meter(u.x - 11, y, 22, u.hp / u.max, u.side);
-      if (u.fight && Sim.atHome(S, u)) { const x = u.x - 21 | 0, t = y - 3 | 0; box(g, x, t, 9, 7, DARK); box(g, x + 1, t + 7, 7, 2, DARK); box(g, x + 3, t + 9, 3, 1, DARK); box(g, x + 1, t + 1, 7, 5, BASE.G); box(g, x + 2, t + 6, 5, 2, BASE.G); box(g, x + 4, t + 1, 1, 7, TEAM[u.side].T); }      // a shield: home ground
+      if ((u.fight || sel.has(u.id)) && u.type !== 'trebuchet' && Sim.atHome(S, u)) { const x = u.x - 21 | 0, t = y - 3 | 0; box(g, x, t, 9, 7, DARK); box(g, x + 1, t + 7, 7, 2, DARK); box(g, x + 3, t + 9, 3, 1, DARK); box(g, x + 1, t + 1, 7, 5, BASE.G); box(g, x + 2, t + 6, 5, 2, BASE.G); box(g, x + 4, t + 1, 1, 7, TEAM[u.side].T); }      // a shield: home ground
       if ((u.type === 'farmer' && u.field >= 0 || u.type === 'trebuchet') && u.work > 0 && u.work < 1) { box(g, u.x - 11 | 0, y - 5 | 0, 22, 4, DARK); box(g, u.x - 10 | 0, y - 4 | 0, 20 * u.work | 0, 2, BASE.G); }
       if (u.type === 'farmer' && u.work >= 1) g.drawImage(icon[job(u)], u.x - 4 | 0, y + 8 - (calm ? 0 : clock * 5 + u.id) % 6 | 0);
       if (u.heal && u.side === ME) { const b = calm ? 0 : (clock * 9 + u.id * 3) % 10 | 0; box(g, u.x + 13 | 0, y + 9 - b | 0, 7, 3, DARK); box(g, u.x + 15 | 0, y + 7 - b | 0, 3, 7, DARK); box(g, u.x + 14 | 0, y + 10 - b | 0, 5, 1, '#9be07a'); box(g, u.x + 16 | 0, y + 8 - b | 0, 1, 5, '#9be07a'); }
@@ -240,8 +265,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const m of Sim.MINES) { mg.fillStyle = DARK; mg.fillRect(m.x * k - 4, m.y * k - 4, 8, 7); mg.fillStyle = '#8f8790'; mg.fillRect(m.x * k - 3, m.y * k - 3, 6, 5); mg.fillStyle = BASE.G; mg.fillRect(m.x * k - 1, m.y * k - 2, 2, 2); }
     for (const w of S.towers) { mg.fillStyle = DARK; mg.fillRect(w.x * k - 3, w.y * k - 5, 6, 10); mg.fillStyle = TEAM[w.side].L; mg.fillRect(w.x * k - 2, w.y * k - 4, 4, 8); }
     for (const p of S.keeps) dot(p, 11, p.hp > 0 ? TEAM[p.side].t : '#8d8790');
-    for (const u of S.units) if (u.type === 'farmer') { mg.fillStyle = TEAM[u.side].L; mg.fillRect(u.x * k - 1.5, u.y * k - 1.5, 3, 3); } else dot(u, u.type === 'king' ? 6 : 5, u.type === 'king' ? BASE.G : TEAM[u.side].L);
-    for (const r of S.riders) { mg.fillStyle = foes(r.side, ME) ? '#ffb3a3' : '#fff'; mg.fillRect(r.x * k - 1.5, r.y * k - 1.5, 3, 3); }
+    if (shade.on && shade.c) { mg.imageSmoothingEnabled = true; mg.drawImage(shade.c, 0, 0, mini.width, mini.height); }
+    for (const u of S.units) if (hidden(u)) continue; else if (u.type === 'farmer') { mg.fillStyle = TEAM[u.side].L; mg.fillRect(u.x * k - 1.5, u.y * k - 1.5, 3, 3); } else dot(u, u.type === 'king' ? 6 : 5, u.type === 'king' ? BASE.G : TEAM[u.side].L);
+    for (const r of S.riders) if (!hidden(r)) { mg.fillStyle = foes(r.side, ME) ? '#ffb3a3' : '#fff'; mg.fillRect(r.x * k - 1.5, r.y * k - 1.5, 3, 3); }
     mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.strokeRect((cam.x - vw / 2) * k, (cam.y - vh / 2) * k, vw * k, vh * k);
   }
 
@@ -290,7 +316,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
 
   const pick = (list, p, r) => { let b = null, bd = r; for (const u of list) { const d = Math.hypot(u.x - p.x, u.y - 6 - p.y); if (d < bd) { bd = d; b = u; } } return b; };
   function tapped(p) {
-    const r = Math.max(22, 26 * dpr / cam.s), own = pick(S.units.filter(u => u.side === ME && !u.inside), p, r), foe = pick(S.units.filter(u => foes(u.side, ME) && !u.inside), p, r);
+    const r = Math.max(22, 26 * dpr / cam.s), own = pick(S.units.filter(u => u.side === ME && !u.inside), p, r), foe = pick(S.units.filter(u => foes(u.side, ME) && !u.inside && !hidden(u)), p, r);
     const atStall = m => m && Math.abs(p.x - m.x) < 27 && p.y > m.y - 30 && p.y < m.y + 13;
     const inKeep = k => Math.abs(p.x - k.x) < 36 && p.y > k.y - 60 && p.y < k.y + 16;
     if (sel.size) {
@@ -490,20 +516,21 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // ----------------------------------------------------------------- flow
   function begin(state, fresh) {
     if (!duel) ME = 0;
-    S = state || Sim.newMatch(four ? { map: 'teams', level, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level });
+    S = state || Sim.newMatch(four ? { map: 'teams', level, fog, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level, fog });
     Sim.load(S.map); four = S.sides.length > 2; WW = Sim.W * T; WH = Sim.H * T; miniLand = null;
-    mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; seenAt = {}; alarmAt = S.t; dirty = true;
+    mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); lit = new Set(); shade.w = 0; shade.on = false; fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; seenAt = {}; alarmAt = S.t; dirty = true;
     Object.assign(tips, { on: store.get('tips') !== 'done' && (!state || !!fresh), i: 0, at: clock, orders: 0, king: false, first: firstTip() });
     for (const k of ['#title', '#menu', '#end', '#friend']) $(k).hidden = true; $('#mhead').textContent = duel ? 'Menu' : 'Paused'; $('#mnote').hidden = !duel; $('#news').innerHTML = '';
     cam.s = 0; size(); const k = Sim.kingOf(S, ME) || S.keeps[ME]; cam.x = k.x; cam.y = k.y + (tips.on ? Math.min(50, vh * 0.16) + (ME & 1 ? 20 : 0) : ME & 1 ? 30 : -30); cam.to = null; Music.start(); Music.season(Sim.seasonAt(S.t));
-    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals` : 'The river is in flood. Only the bridge crosses it'); hud(); size();
+    if (!state || fresh) banner(duel || four ? `You are ${COLOR[ME].toLowerCase()}` : 'Spring', four ? `${COLOR[ME ^ 2]} is your ally. Both ${ME & 1 ? 'southern' : 'northern'} kings are rivals${S.fog ? '. Fog hides troops out of your sight' : ''}` : S.fog ? 'Fog hides enemy troops out of your sight' : 'The river is in flood. Only the bridge crosses it'); hud(); size();
   }
   const pack = () => S && !duel && !S.over && mode !== 'title' ? JSON.stringify(S) : null;
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 5 && !o.over ? o : null; } catch (e) { return null; } }
   function pause(yes) { if (yes && mode === 'play') { mode = 'menu'; $('#menu').hidden = false; keep(); } else if (!yes && mode === 'menu') { mode = 'play'; $('#menu').hidden = true; Music.start(); } }
   function keep() { const s = pack(); if (s) store.set('save', s); }
   function toTitle() { hangUp(); mode = 'title'; S = null; ME = 0; four = store.get('four') === '1'; seg(); for (const k of ['#menu', '#end', '#friend']) $(k).hidden = true; $('#title').hidden = false; $('#resume').hidden = !unpack(store.get('save')); }
-  const seg = () => { [...$('#level').children].forEach((b, i) => b.setAttribute('aria-pressed', i === level)); [...$('#mode').children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === four)); };
+  const seg = () => { [...$('#level').children].forEach((b, i) => b.setAttribute('aria-pressed', i === level)); [...$('#mode').children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === four)); for (const f of document.querySelectorAll('.fog')) [...f.children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === fog)); };
+  for (const f of document.querySelectorAll('.fog')) [...f.children].forEach((b, i) => b.onclick = () => { fog = !!i; store.set('fog', i); seg(); });
   [...$('#mode').children].forEach((b, i) => b.onclick = () => { four = !!i; store.set('four', i); seg(); });
   [...$('#level').children].forEach((b, i) => b.onclick = () => { level = i; store.set('level', i); seg(); });
   $('#start').onclick = () => { store.set('save', null); begin(); };
@@ -523,7 +550,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 21, PROTO = 21, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 22, PROTO = 22, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -603,7 +630,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const seats = lobby.seats, held = team => seats.some((w, i) => w && (i & 1) === team), n = duel ? duel.no + 1 : 1;
     ME = seats.indexOf('host'); duel = { host: true, no: n, friends: new Map(), heard: performance.now(), at: 0, out: [], count: 0 };
     seats.forEach((w, i) => { if (w && w !== 'host') duel.friends.set(w, newFriend(i)); });
-    begin(Sim.newMatch({ map: lobby.four ? 'teams' : 'duel', level, bots: seats.map(w => !w), gentle: seats.map((w, i) => held(i & 1)) }), true);
+    begin(Sim.newMatch({ map: lobby.four ? 'teams' : 'duel', level, fog, bots: seats.map(w => !w), gentle: seats.map((w, i) => held(i & 1)) }), true);
   }
 
   // ----------------------------------------------- a guest's side of the line
@@ -722,7 +749,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     }).catch(() => {});
   }
   function boot(data) {
-    const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); four = store.get('four') === '1'; seg(); labels(); toTitle();
+    const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); four = store.get('four') === '1'; fog = store.get('fog') !== '0'; seg(); labels(); toTitle();
     const s = data && data.save && unpack(data.save); if (s) { begin(s); pause(true); }
     if (!s) invited(); freshen();
     addEventListener('hashchange', () => { if (mode === 'title' && !link) invited(); });
