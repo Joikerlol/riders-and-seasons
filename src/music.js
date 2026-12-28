@@ -21,6 +21,39 @@
     { m: A, c: CA, lute: 1, viol: 0.8, drum: 0.7 }, { m: B, c: CB, lute: 0.8, soft: 1 }      // ends on the second tune, so the first is never heard four times running where the loop joins
   ];
   const BARS = FORM.length * 8;
+
+  // Five more pieces, one for each season and one for a siege. A note is a pitch and its length in beats; bars are split by |.
+  // All of them live around D, G and A, so the game's own bells and horns fit on top of any of them.
+  const TRACKS = {
+    spring: { name: 'First Thaw', beat: 0.27, bar: 6,
+      A: 'G4 1 B4 1 D5 1 G5 2 F#5 1|E5 2 G5 1 E5 2 D5 1|B4 2 D5 1 B4 2 G4 1|A4 2 B4 1 A4 3|G4 1 B4 1 D5 1 G5 2 A5 1|B5 2 G5 1 E5 2 F#5 1|G5 2 E5 1 D5 1 C5 1 A4 1|B4 2 A4 1 G4 3', a: 'G C G D G Em C G',
+      B: 'B5 3 G5 2 B5 1|A5 3 F#5 3|G5 2 E5 1 G5 2 A5 1|B5 3 D5 3|E5 1 F#5 1 G5 1 B5 2 A5 1|G5 2 E5 1 C5 3|D5 1 E5 1 F#5 1 A5 2 F#5 1|G5 5 D5 1', b: 'Em D C G Em C D G',
+      form: [['A', { harp: 1 }], ['A', { harp: .5, pipe: 1 }], ['B', { harp: .5, pipe: 1, pad: .7 }], ['B', { viol: 1, pipe2: .5, pad: 1, tap: .5 }], ['A', { pipe: .9, harp: .6, pad: .8, tap: .5 }], ['B', { harp: .9, pad: .5 }]], roll: 'arp6' },
+    summer: { name: 'Banners on the Road', beat: 0.54, bar: 4,
+      A: 'D5 1.5 E5 .5 F#5 1 A5 1|G5 1.5 F#5 .5 E5 1 C5 1|D5 1 B4 .5 C5 .5 D5 1 G5 1|F#5 1.5 E5 .5 D5 2|D5 1.5 E5 .5 F#5 1 A5 1|C6 1.5 B5 .5 G5 1 E5 1|G5 1 A5 .5 G5 .5 E5 1 C5 1|F#5 .5 E5 .5 D5 3', a: 'D C G D D C C D',
+      B: 'B5 1 B5 .5 A5 .5 G5 1 D5 1|A5 1 A5 .5 G5 .5 F#5 1 D5 1|G5 1 E5 .5 F#5 .5 G5 1 C6 1|A5 3 A4 1|D5 1 F#5 1 B5 1.5 A5 .5|G5 1 B5 1 D6 1.5 B5 .5|C6 .5 B5 .5 A5 .5 G5 .5 E5 1 G5 1|F#5 .5 E5 .5 D5 3', b: 'G D C D Bm G C D',
+      form: [['A', { march: .7, reed: .8 }], ['A', { march: 1, reed: .8, pipe: .8, bass: 1 }], ['B', { march: 1, brass: 1, bass: 1, pad: .7 }], ['A', { march: .8, viol: 1, harp: .5, bass: .8, pad: .8 }], ['B', { march: 1, brass: 1, pipe2: .7, bass: 1, pad: .9 }], ['A', { march: .6, harp: 1, bass: .7 }]], roll: 'strum4' },
+    autumn: { name: 'Harvest Home', beat: 0.185, bar: 6,
+      A: 'A4 1 C5 1 E5 1 A5 2 G5 1|G5 1 F#5 1 G5 1 D5 2 B4 1|C5 1 B4 1 C5 1 E5 2 D5 1|B4 1 C5 1 B4 1 G4 3|A4 1 C5 1 E5 1 A5 2 B5 1|C6 1 B5 1 A5 1 G5 2 E5 1|D5 1 E5 1 D5 1 B4 1 G4 1 B4 1|A4 3 A4 3', a: 'Am G Am Em Am C G Am',
+      B: 'E5 2 G5 1 C6 2 B5 1|B5 1 A5 1 G5 1 D5 3|E5 2 A5 1 A5 1 B5 1 C6 1|B5 3 G5 2 E5 1|C6 1 B5 1 C6 1 G5 2 E5 1|F#5 1 G5 1 A5 1 D5 2 F#5 1|G5 1 F#5 1 E5 1 B4 1 D5 1 B4 1|A4 6', b: 'C G Am Em C D Em Am',
+      form: [['A', { pipe: 1, jig: .5 }], ['A', { fiddle: 1, jig: .8, drone: 1 }], ['B', { fiddle: 1, pipe: .6, jig: 1, bass: 1 }], ['B', { harp: 1, pipe2: .7, jig: .8, bass: 1 }], ['A', { reed: .8, jig: 1, drone: 1, bass: 1 }], ['A', { fiddle: 1, pipe2: .7, jig: 1, drone: 1, bass: 1 }], ['B', { fiddle: 1, reed: .5, jig: 1, bass: 1 }], ['B', { harp: 1, jig: .6 }]], roll: 'jig6' },
+    winter: { name: 'The Long Frost', beat: 0.8, bar: 4,
+      A: 'D5 2 F5 1 E5 1|D5 3 A#4 1|C5 2 A4 1 C5 1|E5 3 D5 1|F5 2 A5 1 G5 1|A#5 2 G5 1 D5 1|E5 1 F5 1 E5 1 C#5 1|D5 4', a: 'Dm Bb F C Dm Gm A Dm',
+      B: 'A5 2 C6 1 A5 1|G5 3 E5 1|A#5 1 A5 1 G5 2|F5 3 D5 1|D5 1 F5 1 A#5 2|A5 2 F5 1 C5 1|C#5 1 E5 1 G5 1 E5 1|D5 4', b: 'F C Gm Dm Bb F A Dm',
+      form: [['A', { bells: 1, pad: .8 }], ['B', { bells: .5, viol: 1, pad: 1 }], ['A', { pipe: .8, pad: 1, harp: 0 }], ['B', { bells: .7, viol: .9, pad: 1, toll: 1 }]], roll: 'slow4' },
+    siege: { name: 'The Breach', beat: 0.46, bar: 4,
+      A: 'D5 1 F5 .5 D#5 .5 D5 2|A4 1 D5 .5 F5 .5 A5 2|G5 1 A#5 .5 A5 .5 G5 2|F5 1 D#5 1 D5 2|D5 1 F5 .5 G5 .5 A5 2|A#5 1 D6 1 A#5 1 F5 1|G5 .5 F5 .5 D#5 1 G5 1 D#5 1|D5 4', a: 'Dm Dm Eb Dm Dm Bb Eb Dm',
+      B: 'A#5 1.5 A5 .5 G5 2|A5 1.5 G5 .5 F5 2|G5 1 F5 1 D#5 1 A#4 1|D5 3 D#5 .5 F5 .5|G5 1 A#5 1 D6 2|D6 1.5 C6 .5 A#5 1 F5 1|C#6 1 A5 1 E5 1 G5 1|D5 4', b: 'Gm Dm Eb Dm Gm Bb A Dm',
+      form: [['A', { war: .7, ost: 1, pad: .4 }], ['A', { war: 1, ost: 1, brass: .9 }], ['B', { war: 1, ost: 1, brass: .8, pad: .9 }], ['A', { war: .8, ost: 1, fiddle: 1, pad: .7 }], ['B', { war: 1, ost: 1, brass: 1, fiddle: .6, pad: 1 }]], roll: 'none' }
+  };
+  const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const TRIAD = { G: [43, 50, 55, 59, 62], C: [36, 48, 52, 55, 60], D: [38, 50, 54, 57, 62], Em: [40, 47, 52, 55, 59], Am: [45, 52, 57, 60, 64], Bm: [47, 54, 59, 62, 66], Dm: [38, 50, 53, 57, 62], Bb: [46, 53, 58, 62, 65], F: [41, 48, 53, 57, 60], Gm: [43, 50, 55, 58, 62], A: [45, 52, 57, 61, 64], Eb: [39, 51, 55, 58, 63] };
+  const midi = n => { const m = /^([A-G]#?)(\d)$/.exec(n); return 12 * (+m[2] + 1) + STEP[m[1]]; };
+  for (const k in TRACKS) for (const p of ['A', 'B']) {
+    const t = TRACKS[k]; t[p] = t[p].split('|').map(b => { const w = b.trim().split(/\s+/), l = []; for (let i = 0; i < w.length; i += 2) l.push([midi(w[i]), +w[i + 1]]); return l; });
+    t[p.toLowerCase()] = t[p.toLowerCase()].split(' ').map(c => TRIAD[c]);
+  }
+  const LOUD = { year: 1, spring: 1, summer: 1.18, autumn: 0.97, winter: 1.38, siege: 1.42 };
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   let ac, master, music, tune, fx, wet, timer, bar = 0, next = 0, season = 0;
@@ -41,7 +74,7 @@
   // again on a fresh one, so two stretches of it can never sound together.
   function newBus() {
     if (tune) { const old = tune; old.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => old.disconnect(), 400); }
-    tune = ac.createGain(); tune.connect(music);
+    tune = ac.createGain(); tune.gain.value = LOUD[track]; tune.connect(music);
   }
   function pluck(m) {                     // Karplus-Strong string, rendered once per pitch. The filter itself delays by 0.38 of a sample: without taking that off, high notes are flat
     if (plucks[m]) return plucks[m];
@@ -83,7 +116,60 @@
     const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(135, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.12);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(dest || music); o.start(t); o.stop(t + 0.32); noise(dest || music, t, 0.06, v * 0.35, 900);
   }
-  function playBar(i, t) { const m = music; music = tune; bars(i, t); music = m; }
+  // ---- voices for the newer pieces
+  function bow(m, t, len, v, cut, vib) {                 // a fiddle: quick to speak, with a little shake on long notes
+    const g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 0.7; env(g, t, len, v, 0.025, 0.05); f.connect(g); g.connect(music);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(len > 0.4 ? hz(m) * vib : 0, t + Math.min(0.5, len)); lfo.connect(lg); lfo.start(t); lfo.stop(t + len + 0.1);
+    for (const c of [-4, 4]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = c; lg.connect(o.frequency); o.connect(f); o.start(t); o.stop(t + len + 0.1); }
+  }
+  function reed(m, t, len, v) {                          // a shawm: nasal and bright
+    const g = ac.createGain(), f = ac.createBiquadFilter(), h = ac.createBiquadFilter(), o = ac.createOscillator(); f.type = 'peaking'; f.frequency.value = 1300; f.Q.value = 1.4; f.gain.value = 9; h.type = 'lowpass'; h.frequency.value = 3200;
+    env(g, t, len, v, 0.02, 0.04); o.type = 'sawtooth'; o.frequency.value = hz(m); o.connect(f); f.connect(h); h.connect(g); g.connect(music); o.start(t); o.stop(t + len + 0.1);
+  }
+  function brass(m, t, len, v) {                         // a horn whose tone opens as it speaks
+    const g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1900, t + 0.05); f.frequency.linearRampToValueAtTime(1100, t + Math.max(0.12, len));
+    env(g, t, len, v, 0.03, 0.06); f.connect(g); g.connect(music);
+    for (const d of [-5, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + len + 0.1); }
+  }
+  function chime(m, t, v) {
+    for (const [h, a, l] of [[1, 1, 2.6], [2.76, 0.3, 1.2], [5.4, 0.12, 0.5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz(m) * h; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + l); o.connect(g); g.connect(music); o.start(t); o.stop(t + l); }
+  }
+  const boom = (t, v) => drum(t, v), tick2 = (t, v) => noise(music, t, 0.05, v, 5200, 'highpass'), snare = (t, v) => { noise(music, t, 0.11, v, 2300); drum(t, v * 0.25); };
+  // One bar of one of the newer pieces.
+  function scoreBar(key, i, t) {
+    const T = TRACKS[key], [p, w] = T.form[(i / 8 | 0) % T.form.length], b = i % 8, ch = T[p.toLowerCase()][b], B = T.beat, L = T.bar * B; let at = t, pos = 0;
+    for (const [m, n] of T[p][b]) {
+      const d = n * B, hit = pos === 0 ? 1.12 : pos % (T.bar / 2) === 0 ? 1 : 0.86;      // the strong beats lean a little
+      if (w.harp) lute(m, at, 0.5 * w.harp * hit);
+      if (w.pipe) pipe(m, at, d * 0.93, 0.15 * w.pipe * hit);
+      if (w.reed) reed(m, at, d * 0.88, 0.09 * w.reed * hit);
+      if (w.fiddle) bow(m, at, d * 0.94, 0.105 * w.fiddle * hit, 3000, 0.006);
+      if (w.viol) bow(m - 12, at, d * 0.97, 0.095 * w.viol * hit, 1500, 0.004);
+      if (w.brass) brass(m - 12, at, d * 0.9, 0.115 * w.brass * hit);
+      if (w.bells) chime(m, at, 0.13 * w.bells * hit);
+      at += d; pos += n;
+    }
+    // Underneath: how the chord is rolled.
+    const soft = (x, k, v) => lute(ch[x], t + k * B, v);
+    if (T.roll === 'arp6') [0, 2, 3, 4, 3, 2].forEach((x, k) => soft(x, k, k ? 0.17 : 0.36));
+    else if (T.roll === 'strum4') { soft(0, 0, 0.36); soft(1, 2, 0.28); for (const k of [1, 3]) [2, 3, 4].forEach((x, j) => lute(ch[x], t + k * B + j * 0.012, 0.13)); }
+    else if (T.roll === 'jig6') { soft(0, 0, 0.34); soft(1, 3, 0.26); for (const k of [2, 5]) [2, 3].forEach(x => soft(x, k, 0.15)); }
+    else if (T.roll === 'slow4') [0, 2, 3, 4, 3, 2].forEach((x, k) => lute(ch[x], t + k * L / 6, k ? 0.13 : 0.3));
+    if (w.pad) for (const [x, v] of [[1, 0.034], [2, 0.026], [3, 0.022]]) viol(ch[x], t, L, v * w.pad);
+    if (w.drone) for (const m of [45, 52]) viol(m, t, L, 0.017 * w.drone);
+    if (w.bass) { bow(ch[0], t, L * 0.45, 0.075 * w.bass, 600, 0); bow(ch[1] - (ch[1] > 50 ? 12 : 0), t + L / 2, L * 0.42, 0.055 * w.bass, 600, 0); }
+    if (w.pipe2) pipe(ch[4] + (ch[4] < 64 ? 12 : 0), t, L * 0.96, 0.05 * w.pipe2);          // a held note above
+    if (w.toll && b % 4 === 0) chime(50, t, 0.2);
+    // Drums.
+    if (w.tap) { boom(t, 0.18 * w.tap); boom(t + 3 * B, 0.1 * w.tap); }
+    if (w.march) { boom(t, 0.36 * w.march); boom(t + 2 * B, 0.28 * w.march); for (const [k, v] of [[1, 0.13], [1.5, 0.06], [3, 0.13], [3.25, 0.05], [3.5, 0.08], [3.75, 0.05]]) snare(t + k * B, v * w.march); }
+    if (w.jig) { boom(t, 0.3 * w.jig); boom(t + 3 * B, 0.2 * w.jig); boom(t + 5 * B, 0.09 * w.jig); for (let k = 0; k < 6; k++) tick2(t + k * B, (k % 3 ? 0.022 : 0.045) * w.jig); }
+    if (w.war) { for (const [k, v] of [[0, 0.5], [0.75, 0.2], [1.5, 0.3], [2, 0.42], [3, 0.3], [3.5, 0.24]]) boom(t + k * B, v * w.war); if (b % 4 === 3) for (let k = 0; k < 4; k++) snare(t + (3 + k / 4) * B, (0.05 + k * 0.025) * w.war); }
+    if (w.ost) [0, 0, 12, 0, 7, 0, 12, 7].forEach((x, k) => bow((ch[0] > 43 ? ch[0] - 12 : ch[0]) + x, t + k * B / 2, B * 0.34, 0.075 * w.ost * (k % 4 ? 0.75 : 1), 850, 0));
+  }
+  let track = 'year';
+  const barsIn = () => track === 'year' ? BARS : TRACKS[track].form.length * 8, barLen = () => track === 'year' ? BEAT * 3 : TRACKS[track].bar * TRACKS[track].beat;
+  function playBar(i, t) { const m = music; music = tune; if (track === 'year') bars(i, t); else scoreBar(track, i, t); music = m; }
   function bars(i, t) {
     const part = FORM[(i / 8 | 0) % FORM.length], b = i % 8, ch = CH[part.c[b]], cold = season === 3;
     let at = t;
@@ -103,7 +189,7 @@
   function tick() {
     if (!ac || !on.music) return;
     if (next < ac.currentTime || next > ac.currentTime + 9) { newBus(); next = ac.currentTime + 0.12; }
-    while (next < ac.currentTime + 1.5) { playBar(bar, next); bar = (bar + 1) % BARS; next += BEAT * 3; }
+    while (next < ac.currentTime + 1.5) { playBar(bar, next); bar = (bar + 1) % barsIn(); next += barLen(); }
   }
 
   const SFX = {
@@ -156,7 +242,8 @@
     set(k, v) { on[k] = v; if (ac && k === 'music') music.gain.setTargetAtTime(v ? 0.85 : 0, ac.currentTime, 0.1); },
     season(q) { season = q; },
     // For tests: write the whole theme into an offline context.
-    render(ctx) { build(ctx); for (let i = 0; i < BARS; i++) playBar(i, 0.05 + i * BEAT * 3); return ctx.startRendering(); },
+    render(ctx, name) { track = name || 'year'; build(ctx); for (let i = 0; i < barsIn(); i++) playBar(i, 0.05 + i * barLen()); return ctx.startRendering(); },
+    length(name) { track = name; return barsIn() * barLen(); }, names: Object.assign({ year: 'The King’s Year' }, ...Object.keys(TRACKS).map(k => ({ [k]: TRACKS[k].name }))),
     seconds: BARS * BEAT * 3, on, parts: { A, B }
   };
 })(self);
