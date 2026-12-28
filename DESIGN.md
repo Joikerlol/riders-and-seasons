@@ -45,7 +45,9 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 - Matches against the computer are written down on the device (`src/record.js`) and can be shared as a text file from the end screen. `tools/analyze.js` reads one.
 - Everyone starts with two teams of workers, 240 gold and 110 food, and no soldiers. What army to raise, or whether to raise workers first, is the first decision.
 - From summer, the castle of a lord who holds no village loses 2 health a second.
-- The hard computer keeps its whole army at one spot in front of its castle, strikes as one, ignores a king showing himself across the river, and does not march before summer unless it has beaten off an attack. `tools/rivals` holds practice opponents copied from recorded matches.
+- The hard computer picks one of nine plans in secret at the start of a one-on-one match (hold, ambush, rush, flank, pincer, siege, boom, cavalry, volley; two on two always uses hold). A plan only changes its opening and first strike, and it goes back to hold when it is losing badly. In all of them the army stands at the forward village, fights as one on one enemy squad at a time, and retakes lost villages together. When winning it keeps the ground it took and camps just outside the enemy castle's reach, only badly hurt squads leave to heal, and a trebuchet is bought when it is winning and waits at the front.
+- Known weakness, left in on purpose for now: it often attacks the castle at the start of summer before its trebuchet and full army are ready, which can let a beaten player back in.
+- `tools/rivals` holds practice opponents copied from recorded matches.
 - Each player can lead 2 teams of workers, plus 1 for every village held.
 - Early leads used to decide matches: the side ahead on villages at 4 minutes won 96% of simulated games. Villages now pay less and the castle more. For a while the side behind also earned extra gold; that was dropped, because nobody should be paid for playing badly, and because it mostly dragged matches out to a tie. Comebacks should come from outplaying the rival.
 - Castles never repair themselves, so a siege that fails still counts.
