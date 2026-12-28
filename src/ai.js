@@ -173,7 +173,7 @@
           gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         if (way) {
           const g = Sim.nearestOpen(way.x, way.y, S.river); ai.wave.from = { x: way.x, y: mid + dir * 75 };
-          if (by === 'both') { const l = pool.slice().sort((a, b) => dist(a, g) - dist(b, g)); ai.wave.two = l.slice(0, l.length >> 1).map(u => u.id); ai.wave.g2 = g; ai.wave.from = null; } else ai.wave.gather = g;
+          if (by === 'both') { const l = pool.slice().sort((a, b) => dist(a, g) - dist(b, g)); ai.wave.two = l.slice(0, l.length >> 1).map(u => u.id); ai.wave.g2 = g; } else ai.wave.gather = g;
         }
         ai.waves = (ai.waves || 0) + 1; pool.forEach(u => free.delete(u));
       }
