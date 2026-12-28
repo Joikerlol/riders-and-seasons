@@ -7,8 +7,8 @@ const foes=S.units.filter(u=>u.side!==side&&u.type!=='farmer'&&u.type!=='king'&&
 const tell=(us,o,key,w)=>{const go=us.filter(u=>{const t=A.told[u.id];return !t||t.k!==key&&S.t-t.t>(w||0)});if(!go.length)return;go.forEach(u=>A.told[u.id]={k:key,t:S.t});Sim.issue(S,side,go.map(u=>u.id),o)};
 // economy, in the order he bought things
 const n=t=>all.filter(u=>u.type===t).length,F=Sim.farmersOf(S,side).length,buy=t=>Sim.train(S,side,t);
-if(F<2)buy('farmer');else if(!n('spear')&&S.t<60)buy('spear');else if(n('archer')<2)buy('archer');else if(F<4&&S.t>95)buy('farmer');else if(F<7&&S.t>255&&F<Sim.farmCap(S,side))buy('farmer');else if(S.t>300&&!treb.length&&foes.length<2)buy('trebuchet');else if(army.length<Sim.capOf(S,side)-1)buy(n('archer')<=n('knight')+1?'archer':n('spear')<2?'spear':'knight');
-if(A.kx===-1&&!foes.some(f=>dist(f,m(290,480))<190)&&army.length>=2)A.kx=-2;if(S.t<16&&army.length>=2){tell([army[0]],{kind:'go',...m(200,568)},'v1');tell([army[1]],{kind:'go',...m(440,688)},'v2');if(S.t>4)tell([king],{kind:'go',...m(287,583)},'k0');return}
+if(F<2)buy('farmer');else if(!n('spear')&&S.t<60)buy('spear');else if(!n('knight')&&S.t<40&&S.sides[side].gold>=130)buy('knight');else if(n('archer')<2)buy('archer');else if(F<4&&S.t>95)buy('farmer');else if(F<7&&S.t>255&&F<Sim.farmCap(S,side))buy('farmer');else if(S.t>300&&!treb.length&&foes.length<2)buy('trebuchet');else if(army.length<Sim.capOf(S,side)-1)buy(n('archer')<=n('knight')+1?'archer':n('spear')<2?'spear':'knight');
+if(A.kx===-1&&!foes.some(f=>dist(f,m(290,480))<190)&&army.length>=2)A.kx=-2;const V=side?[5,4]:[2,1];if(S.t<45&&army.length&&!V.every(i=>S.villages[i].owner===side)){const w=[m(200,568),m(440,688)];V.forEach((i,j)=>{if(S.villages[i].owner!==side&&army[j])tell([army[j]],{kind:'go',...w[j]},'v'+j)});if(S.t>4)tell([king],{kind:'go',...m(287,583)},'k0');return}
 const mine=i=>S.villages[i].owner===side,own=S.villages.filter(v=>v.owner===side).length,lost=S.sides[side^1].stat.lost-(me.stat.lost||0);
 // where the ball stands: the bridge first, then over it, then village by village
 let line=m(288,535),kp=m(290,480);const step=lost>=1&&S.t>55;if(step){line=m(300,415);kp=m(286,484)}

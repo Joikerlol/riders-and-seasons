@@ -43,7 +43,9 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 - There is a gold mine near the river for each player, with room for two teams of workers. The mines are neutral, so whoever controls the far bank can work those too. A team digs 18 gold a minute in any season, so the natural rhythm is to farm in spring and mine in winter. In the code, workers are still called `farmer`.
 - Each squad has a stance, changed at once without a rider. Defensive (the default) follows an enemy up to 4 tiles from its post or road, then turns back. Aggressive chases until he is dead, lost in the fog, or the player says otherwise, and stays where the hunt ends. Computer squads have no stance: they give up 7 to 9 tiles from their post.
 - Matches against the computer are written down on the device (`src/record.js`) and can be shared as a text file from the end screen. `tools/analyze.js` reads one.
-- Everyone starts with two squads of knights, one team of workers and 90 gold. The first coins go to spearmen, archers or more workers, so army against economy is the first decision.
+- Everyone starts with two teams of workers, 240 gold and 110 food, and no soldiers. What army to raise, or whether to raise workers first, is the first decision.
+- From summer, the castle of a lord who holds no village loses 2 health a second.
+- The hard computer keeps its whole army at one spot in front of its castle, strikes as one, ignores a king showing himself across the river, and does not march before summer unless it has beaten off an attack. `tools/rivals` holds practice opponents copied from recorded matches.
 - Each player can lead 2 teams of workers, plus 1 for every village held.
 - Early leads used to decide matches: the side ahead on villages at 4 minutes won 96% of simulated games. Villages now pay less and the castle more. For a while the side behind also earned extra gold; that was dropped, because nobody should be paid for playing badly, and because it mostly dragged matches out to a tie. Comebacks should come from outplaying the rival.
 - Castles never repair themselves, so a siege that fails still counts.

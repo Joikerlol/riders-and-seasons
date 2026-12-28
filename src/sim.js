@@ -9,6 +9,7 @@
   const SEASON = 240, YEAR = SEASON * 4;   // one match is one 16 minute year
   const FREEZE = SEASON * 3 + 20;          // the river turns to ice
   const THAW = YEAR - 45;                  // the ice breaks
+  const CRUMBLE = 2;                       // health a second a cut-off castle loses
   const LEASH = 64;                        // how far a defensive squad follows someone: 4 tiles
   const COMMAND = 108;                     // orders inside this radius are instant
   const RIDERS = 4, RIDER_SPEED = 95, RIDER_HP = 12, RIDER_RESPAWN = 25;
@@ -251,14 +252,12 @@
       keeps: KEEPS.map((k, i) => ({ id: i + 1, side: i, type: 'keep', x: (k.tx + 0.5) * T, y: (k.ty + 0.5) * T, hp: KEEP_HP, max: KEEP_HP, aim: 0 })),
       villages: VILLAGES.map((v, i) => ({ i, name: v.name, x: (v.tx + 0.5) * T, y: (v.ty + 0.5) * T, owner: HOMES.indexOf(i), taker: -1, take: 0 })),
       sides: KEEPS.map((_, s) => { const lvl = opts.gentle && opts.gentle[s] ? 1 : level;
-        return { gold: 90, food: 75, free: RIDERS, respawn: [], queue: [], ai: {}, hungry: false, out: false, bot: !!bots[s], lvl,
+        return { gold: 240, food: 110, free: RIDERS, respawn: [], queue: [], ai: {}, hungry: false, out: false, bot: !!bots[s], lvl,
           boost: bots[s] ? [0.62, 0.88, 1.05][lvl] : 1, stat: { trained: 0, lost: 0, ridersLost: 0, ridersCut: 0, sent: 0 } }; }) };
     for (let s = 0; s < n; s++) {
       const k = S.keeps[s], d = dirOf(s);
       addUnit(S, s, 'king', k.x, k.y + d * 66);
-      addUnit(S, s, 'knight', k.x - 34, k.y + d * 90);          // knights only: the rest of the army, or more workers, is his first choice
-      addUnit(S, s, 'knight', k.x + 34, k.y + d * 90);
-      toField(S, addUnit(S, s, 'farmer', k.x - d * 44, k.y + d * 34), k);
+      for (const x of [-44, 44]) toField(S, addUnit(S, s, 'farmer', k.x + d * x, k.y + d * 34), k);      // workers only: what army he wants is his first choice
     }
     return S;
   }
@@ -632,6 +631,9 @@
     let best = null, bd = KEEP_RANGE;
     for (const u of S.units) if (foes(u.side, k.side) && u.hp > 0 && !u.inside) { const d = dist(u, k); if (d < bd) { bd = d; best = u; } }
     if (best) { best.hp -= KEEP_DPS * dt; k.aim = best.id; }
+    const cut = S.t > SEASON && k.hp > 0 && !owned(S, k.side) ? 1 : 0;       // cut off: from summer on, a castle whose lord holds no village crumbles
+    if (cut) { k.hp -= CRUMBLE * dt; if (!k.cut) S.events.push({ e: 'cut', side: k.side, x: k.x, y: k.y }); }
+    k.cut = cut;
   }
   function ride(S, r, q, dt) {
     if (r.hp <= 0) return;
