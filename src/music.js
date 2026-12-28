@@ -25,6 +25,21 @@
   // Five more pieces, one for each season and one for a siege. A note is a pitch and its length in beats; bars are split by |.
   // All of them live around D, G and A, so the game's own bells and horns fit on top of any of them.
   const TRACKS = {
+    meadow: { name: 'The King’s Meadow', beat: 0.6, bar: 3, soft: 1,
+      A: 'F#5 1.5 E5 .5 D5 1|F#5 1 B5 2|B5 1.5 A5 .5 G5 1|E5 3|F#5 1.5 G5 .5 A5 1|B5 1 D6 2|A5 1 G5 1 E5 1|D5 3', a: 'D Bm G A D G A D',
+      B: 'B5 1 D6 1 B5 1|A5 2 F#5 1|G5 1.5 F#5 .5 E5 1|F#5 3|B5 1 D6 1 E6 1|F#6 1.5 E6 .5 D6 1|B5 1.5 C#6 .5 D6 1|C#6 2 A5 1', b: 'G D Em Bm G D Em A',
+      C: 'D5 2 F#5 1|C#5 2 A4 1|B4 1 D5 1 G5 1|F#5 3|G5 2 B5 1|F#5 2 D5 1|B4 1 C#5 1 D5 1|E5 3', c: 'Bm F#m G D Em Bm G A',
+      X: 'A4 3|F#4 2 B4 1|G4 2 B4 1|A4 2 C#5 1|A4 3|G4 2 B4 1|C#5 2 A4 1|F#4 3',
+      form: [['A', { harp: 1 }], ['A', { flute: 1, roll: 1, second: .7 }], ['B', { strings: 1, roll: 1, pad: .7, low: .7 }], ['C', { bells: .9, pad: .8, roll: .4 }], ['A', { flute: 1, second: 1, roll: 1, pad: .8, low: .8, tap: .5 }], ['B', { strings: .8, flute: .8, roll: 1, pad: 1, low: 1, tap: .6 }], ['A', { harp: .9, flute: .5, pad: .5 }]] },
+    riders: { name: 'Riders at Dawn', beat: 0.205, bar: 6, soft: 1,
+      A: 'E5 2 B4 1 E5 1 F#5 1 G5 1|F#5 2 D5 1 A4 3|E5 2 B4 1 E5 1 G5 1 B5 1|A5 3 C#6 2 A5 1|B5 2 G5 1 D5 1 G5 1 B5 1|A5 2 F#5 1 D5 2 F#5 1|F#5 1 G5 1 F#5 1 D5 2 B4 1|E5 6', a: 'Em D Em A2 G D Bm Em',
+      B: 'D6 3 B5 2 G5 1|A5 2 B5 1 A5 2 F#5 1|C#6 3 A5 2 E5 1|G5 2 F#5 1 E5 3|B5 1 A5 1 G5 1 D6 2 B5 1|C#6 1 B5 1 A5 1 E6 3|D6 2 A5 1 F#5 2 A5 1|B5 3 F#5 3', b: 'G D A2 Em G A2 D Bm',
+      C: 'B4 3 E5 3|D5 3 G5 3|F#5 6|E5 3 C#5 3|G5 3 B5 3|D6 3 B5 3|A5 6|F#5 3 D5 3', c: 'Em G D A2 Em G D Bm',
+      form: [['A', { dulc: 1, gallop: .5 }], ['A', { flute: 1, dulcimer: 1, gallop: .8 }], ['B', { flute: 1, dulcimer: 1, pad: .7, low: .8, gallop: 1 }], ['C', { horn: 1, dulcimer: 1, pad: .7, low: .8, gallop: .7 }], ['A', { dulc: 1, flute: .8, dulcimer: .7, low: .8, gallop: 1 }], ['B', { strings: 1, flute: .8, dulcimer: 1, pad: .9, low: 1, gallop: 1 }], ['C', { flute: .9, pad: .9, dulcimer: .5 }], ['A', { strings: .9, dulc: .8, horn: .5, dulcimer: .8, pad: .8, low: 1, gallop: 1 }]] },
+    candle: { name: 'Candlelight in the Keep', beat: 0.74, bar: 4, soft: 1,
+      A: 'E5 1.5 D5 .5 C5 1 A4 1|C5 2 F5 1 E5 1|G5 1.5 F5 .5 E5 1 C5 1|D5 3 B4 1|C5 1 E5 1 A5 1.5 G5 .5|A5 2 F5 1 C5 1|F5 1.5 E5 .5 D5 1 F5 1|E5 2 G#4 1 B4 1', a: 'Am F C G Am F Dm E',
+      B: 'A5 2 C6 1 A5 1|B5 1.5 A5 .5 G5 2|A5 2 E5 2|G5 3 E5 1|F5 1 G5 1 A5 1 C6 1|G5 2 E5 1 C5 1|D5 1 E5 1 F5 1 D5 1|A4 4', b: 'F G Am Em F C Dm Am',
+      form: [['A', { harp: 1, roll: .5 }], ['A', { flute: .9, roll: .9, pad: .6 }], ['B', { strings: 1, roll: .9, pad: .7, low: .6 }], ['A', { bells: 1, pad: .8 }], ['B', { flute: 1, horn: .5, roll: .9, pad: .9, low: .8 }], ['A', { harp: 1, roll: .5, pad: .6, second: 0 }]] },
     // The main theme. A harp alone, then a flute, then strings; a quiet middle with bells; the whole court together; and quiet again.
     reign: { name: 'A Year to Reign', beat: 0.65, bar: 4,
       A: 'A4 1 D5 1.5 E5 .5 F5 1|G5 1.5 F5 .5 E5 1 C5 1|D5 1 F5 1 A#5 1.5 A5 .5|A5 2 F5 1 C5 1|D5 1 G5 1.5 A5 .5 A#5 1|A5 1.5 G5 .5 F5 1 D5 1|E5 1.5 F5 .5 E5 1 C#5 1|D5 4', a: 'Dm C Bb F Gm Dm A Dm',
@@ -54,13 +69,13 @@
       form: [['A', { war: .7, ost: 1, pad: .4 }], ['A', { war: 1, ost: 1, brass: .9 }], ['B', { war: 1, ost: 1, brass: .8, pad: .9 }], ['A', { war: .8, ost: 1, fiddle: 1, pad: .7 }], ['B', { war: 1, ost: 1, brass: 1, fiddle: .6, pad: 1 }]], roll: 'none' }
   };
   const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-  const TRIAD = { G: [43, 50, 55, 59, 62], C: [36, 48, 52, 55, 60], D: [38, 50, 54, 57, 62], Em: [40, 47, 52, 55, 59], Am: [45, 52, 57, 60, 64], Bm: [47, 54, 59, 62, 66], Dm: [38, 50, 53, 57, 62], Bb: [46, 53, 58, 62, 65], F: [41, 48, 53, 57, 60], Gm: [43, 50, 55, 58, 62], A: [45, 52, 57, 61, 64], Eb: [39, 51, 55, 58, 63] };
+  const TRIAD = { G: [43, 50, 55, 59, 62], C: [36, 48, 52, 55, 60], D: [38, 50, 54, 57, 62], Em: [40, 47, 52, 55, 59], Am: [45, 52, 57, 60, 64], Bm: [47, 54, 59, 62, 66], Dm: [38, 50, 53, 57, 62], Bb: [46, 53, 58, 62, 65], F: [41, 48, 53, 57, 60], Gm: [43, 50, 55, 58, 62], A: [45, 52, 57, 61, 64], Eb: [39, 51, 55, 58, 63], 'F#m': [42, 49, 54, 57, 61], E: [40, 47, 52, 56, 59], A2: [45, 52, 57, 61, 64] };
   const midi = n => { const m = /^([A-G]#?)(\d)$/.exec(n); return 12 * (+m[2] + 1) + STEP[m[1]]; };
   for (const k in TRACKS) for (const p of ['A', 'B', 'C', 'X']) if (TRACKS[k][p]) {
     const t = TRACKS[k]; t[p] = t[p].split('|').map(b => { const w = b.trim().split(/\s+/), l = []; for (let i = 0; i < w.length; i += 2) l.push([midi(w[i]), +w[i + 1]]); return l; });
     if (p !== 'X') t[p.toLowerCase()] = t[p.toLowerCase()].split(' ').map(c => TRIAD[c]);
   }
-  const LOUD = { year: 1, reign: 1.1, spring: 1, summer: 1.18, autumn: 0.97, winter: 1.38, siege: 1.42 };
+  const LOUD = { meadow: 1, riders: 0.95, candle: 1.12, year: 1, reign: 1.1, spring: 1, summer: 1.18, autumn: 0.97, winter: 1.38, siege: 1.42 };
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   let ac, master, music, tune, fx, wet, timer, bar = 0, next = 0, season = 0;
@@ -75,13 +90,14 @@
     const hall = ac.createConvolver(), n = ac.sampleRate * 1.4 | 0, ir = ac.createBuffer(1, n, ac.sampleRate);
     for (let c = 0; c < 1; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
     hall.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.22; wet.connect(hall); hall.connect(master);
-    music.connect(wet); newBus();
+    stone = ac.createGain(); music.connect(stone); stone.connect(wet); newBus();
   }
   // The theme plays into a bus of its own. If the phone stalls and the beat is lost, the old bus fades out before the tune picks up
   // again on a fresh one, so two stretches of it can never sound together.
   function newBus() {
     if (tune) { const old = tune; old.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => old.disconnect(), 400); }
     tune = ac.createGain(); tune.gain.value = LOUD[track]; tune.connect(music);
+    const soft = track !== 'year' && TRACKS[track].soft; if (soft && !waves) softHall(); stone.gain.value = soft ? 0 : 1; if (warm) warm.gain.value = soft ? 1 : 0;      // each kind of piece has its own hall
   }
   function pluck(m) {                     // Karplus-Strong string, rendered once per pitch. The filter itself delays by 0.38 of a sample: without taking that off, high notes are flat
     if (plucks[m]) return plucks[m];
@@ -142,6 +158,57 @@
     for (const [h, a, l] of [[1, 1, 2.6], [2.76, 0.3, 1.2], [5.4, 0.12, 0.5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz(m) * h; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + l); o.connect(g); g.connect(music); o.start(t); o.stop(t + l); }
   }
   const boom = (t, v) => drum(t, v), tick2 = (t, v) => noise(music, t, 0.05, v, 5200, 'highpass'), snare = (t, v) => { noise(music, t, 0.11, v, 2300); drum(t, v * 0.25); };
+  // ---- the soft band: no buzzing waves and no raw static anywhere, only smooth tones, plucked strings and a dark, warm hall
+  let waves, warm, stone;
+  function softHall() {
+    const sr = ac.sampleRate, n = sr * 2.6 | 0, ir = ac.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let a = 0, b = 0; for (let i = 0; i < n; i++) { const k = 0.32 * Math.pow(1 - i / n, 2) + 0.03; a += (Math.random() * 2 - 1 - a) * k; b += (a - b) * k; d[i] = b * Math.pow(1 - i / n, 2.6) * Math.min(1, i / (sr * 0.012)); } }
+    const hall = ac.createConvolver(), send = ac.createGain(); hall.buffer = ir; send.gain.value = 0.5; send.connect(hall); hall.connect(master); warm = ac.createGain(); music.connect(warm); warm.connect(send);
+    const w = l => ac.createPeriodicWave(new Float32Array(l.length + 1), Float32Array.from([0, ...l]));
+    waves = { strings: w([1, 0.42, 0.2, 0.1, 0.05, 0.02]), horn: w([1, 0.55, 0.22, 0.07, 0.02]), flute: w([1, 0.12, 0.05, 0.01]), low: w([1, 0.3, 0.08]) };
+  }
+  function place(g, x) { let o = g; if (ac.createStereoPanner && x) { o = ac.createStereoPanner(); o.pan.value = x; g.connect(o); } o.connect(music); }
+  function smooth(kind, m, t, len, v, a, r, x, shake) {
+    const g = ac.createGain(), top = v; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + Math.min(a, len * 0.5)); g.gain.linearRampToValueAtTime(top * 0.82, Math.max(t + len * 0.55, t + a)); g.gain.setTargetAtTime(0, t + len - r * 0.4, r * 0.35); place(g, x);
+    const o = ac.createOscillator(); o.setPeriodicWave(waves[kind]); o.frequency.value = hz(m); o.connect(g); const end = t + len + r * 1.6;
+    if (shake && len > 0.4) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 4.9 + Math.random() * 0.5; lg.gain.setValueAtTime(0, t + 0.15); lg.gain.linearRampToValueAtTime(hz(m) * shake, t + Math.min(0.7, len)); l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(end); }
+    o.start(t); o.stop(end);
+  }
+  const harps = {};
+  function string(m, bright) {                           // a plucked string with a rounded attack, rendered once per pitch
+    const key = m + (bright ? 'b' : ''); if (harps[key]) return harps[key];
+    const sr = ac.sampleRate, p = sr / hz(m) - 0.5, N = Math.floor(p), fr = p - N, len = sr * 3 | 0, b = ac.createBuffer(1, len, sr), d = b.getChannelData(0), x = new Float32Array(N + 1);
+    for (let i = 0; i <= N; i++) x[i] = Math.random() * 2 - 1;
+    for (let k = 0; k < (bright ? 3 : m < 60 ? 12 : 7); k++) { let q = x[N]; for (let i = 0; i <= N; i++) { const o = x[i]; x[i] = (q + o) / 2; q = o; } }
+    let mean = 0; for (const q of x) mean += q / (N + 1); for (let i = 0; i <= N; i++) d[i] = x[i] - mean;
+    const damp = Math.pow(0.001, 1 / (hz(m) * (m > 72 ? 2.2 : 3.4)));
+    for (let i = N + 2; i < len; i++) { const a = d[i - N] * (1 - fr) + d[i - N - 1] * fr, c = d[i - N - 1] * (1 - fr) + d[i - N - 2] * fr; d[i] = damp * (a + c) / 2; }
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i])); const up = sr * (m < 60 ? 0.007 : 0.004);
+    for (let i = 0; i < len; i++) d[i] *= 0.9 / pk * Math.min(1, i / up) * Math.min(1, (len - i) / (sr * 0.5));
+    return harps[key] = b;
+  }
+  function harp(m, t, v, x, bright) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = string(m, bright); g.gain.value = v; s.connect(g); place(g, x); s.start(Math.max(0, t)); }
+  function skin(t, v, f) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0006, t + 0.28); o.connect(g); g.connect(music); o.start(t); o.stop(t + 0.3); }
+  function softBar(T, i, t) {
+    const [p, w] = T.form[(i / 8 | 0) % T.form.length], b = i % 8, ch = T[p.toLowerCase()][b], B = T.beat, L = T.bar * B, human = () => (Math.random() - 0.5) * 0.012; let at = t, pos = 0;
+    for (const [m, n] of T[p][b]) {
+      const d = n * B, hit = (pos === 0 ? 1.08 : pos % (T.bar / 2) === 0 ? 1 : 0.88) * (0.95 + Math.random() * 0.1), u = at + human() + 0.006;
+      if (w.harp) harp(m, u, 0.85 * w.harp * hit, -0.1);
+      if (w.dulc) { harp(m, u, 0.5 * w.dulc * hit, 0.2, 1); harp(m, u + 0.009, 0.28 * w.dulc * hit, 0.3, 1); }
+      if (w.flute) smooth('flute', m, u, d * 0.95, 0.17 * w.flute * hit, 0.05, 0.12, 0.12, 0.005);
+      if (w.strings) smooth('strings', m, u - 0.02 > 0 ? u - 0.02 : u, d * 1.02, 0.115 * w.strings * hit, 0.07, 0.16, -0.22, 0.004);
+      if (w.horn) smooth('horn', m - 12, u, d * 0.97, 0.13 * w.horn * hit, 0.06, 0.16, 0.25, 0);
+      if (w.bells) for (const [h, a, l] of [[1, 1, 2.4], [2, 0.18, 1.4], [3.01, 0.07, 0.7]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz(m) * h; g.gain.setValueAtTime(0, u); g.gain.linearRampToValueAtTime(0.13 * a * w.bells * hit, u + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, u + l); o.connect(g); place(g, 0.15); o.start(u); o.stop(u + l); }
+      at += d; pos += n;
+    }
+    if (w.second && T.X) { let x = t; for (const [m, n] of T.X[b]) { smooth('strings', m, x + 0.01, n * B, 0.075 * w.second, 0.12, 0.2, -0.3, 0.003); x += n * B; } }
+    if (w.roll) { const o = T.bar === 3 ? [0, 2, 3, 4, 3, 2] : [0, 1, 2, 3, 4, 3, 2, 3]; o.forEach((x, k) => harp(ch[x], t + k * L / o.length + human() + 0.006, (k ? 0.2 : 0.38) * w.roll, -0.25)); }
+    if (w.dulcimer) [0, 2, 3, 1, 3, 4].forEach((x, k) => harp(ch[x] + (x ? 0 : 0), t + k * B + 0.003, (k % 3 ? 0.13 : 0.24) * w.dulcimer, k % 2 ? 0.35 : -0.35, 1));
+    if (w.pad) [[1, 0.036, -0.4], [3, 0.03, 0.4], [4, 0.024, 0]].forEach(([x, v, o]) => smooth('strings', ch[x], t, L * 1.03, v * w.pad, L * 0.3, 0.4, o, 0));
+    if (w.low) smooth('low', ch[0], t, L * 0.98, 0.1 * w.low, 0.05, 0.25, 0, 0);
+    if (w.tap) { skin(t, 0.2 * w.tap, 82); skin(t + 2 * B, 0.09 * w.tap, 110); }
+    if (w.gallop) for (const [k, v, f] of [[0, 0.26, 84], [2, 0.09, 128], [3, 0.17, 98], [5, 0.09, 128]]) skin(t + k * B, v * w.gallop, f);
+  }
   // One bar of one of the newer pieces.
   function scoreBar(key, i, t) {
     const T = TRACKS[key], [p, w] = T.form[(i / 8 | 0) % T.form.length], b = i % 8, ch = T[p.toLowerCase()][b], B = T.beat, L = T.bar * B; let at = t, pos = 0;
@@ -178,7 +245,7 @@
   }
   let track = 'year';
   const barsIn = () => track === 'year' ? BARS : TRACKS[track].form.length * 8, barLen = () => track === 'year' ? BEAT * 3 : TRACKS[track].bar * TRACKS[track].beat;
-  function playBar(i, t) { const m = music; music = tune; if (track === 'year') bars(i, t); else scoreBar(track, i, t); music = m; }
+  function playBar(i, t) { const m = music; music = tune; if (track === 'year') bars(i, t); else if (TRACKS[track].soft) softBar(TRACKS[track], i, t); else scoreBar(track, i, t); music = m; }
   function bars(i, t) {
     const part = FORM[(i / 8 | 0) % FORM.length], b = i % 8, ch = CH[part.c[b]], cold = season === 3;
     let at = t;
