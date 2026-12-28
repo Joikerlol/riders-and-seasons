@@ -25,6 +25,13 @@
   // Five more pieces, one for each season and one for a siege. A note is a pitch and its length in beats; bars are split by |.
   // All of them live around D, G and A, so the game's own bells and horns fit on top of any of them.
   const TRACKS = {
+    // The main theme. A harp alone, then a flute, then strings; a quiet middle with bells; the whole court together; and quiet again.
+    reign: { name: 'A Year to Reign', beat: 0.65, bar: 4,
+      A: 'A4 1 D5 1.5 E5 .5 F5 1|G5 1.5 F5 .5 E5 1 C5 1|D5 1 F5 1 A#5 1.5 A5 .5|A5 2 F5 1 C5 1|D5 1 G5 1.5 A5 .5 A#5 1|A5 1.5 G5 .5 F5 1 D5 1|E5 1.5 F5 .5 E5 1 C#5 1|D5 4', a: 'Dm C Bb F Gm Dm A Dm',
+      B: 'C6 2 A5 1 F5 1|G5 1.5 A5 .5 G5 1 E5 1|A#5 1 A5 .5 G5 .5 D5 1 G5 1|A5 3 D5 1|D6 1.5 C6 .5 A#5 1 F5 1|C6 1.5 A#5 .5 A5 1 F5 1|A#5 1 A5 1 G5 1 D5 1|A5 2 C#5 1 E5 1', b: 'F C Gm Dm Bb F Gm A',
+      C: 'F5 2 D5 2|E5 2 G5 2|F5 1 E5 1 D5 2|E5 2 A4 2|D5 1 E5 1 F5 2|G5 1 F5 1 E5 1 G5 1|A5 2 G5 1 E5 1|C#5 1 E5 1 A5 2', c: 'Bb C Dm Am Bb C A A',
+      X: 'D6 4|C6 3 D6 1|F6 2 D6 2|C6 4|D6 3 C6 1|D6 4|C#6 4|D6 4',
+      form: [['A', { harp: 1 }], ['A', { pipe: 1, harp: .35, pad: .7 }], ['B', { viol: 1, harp: .5, pad: 1, bass: .7, tap: .8 }], ['C', { bells: .9, pad: .9 }], ['A', { brass: 1, fiddle: .8, desc: 1, pad: 1.1, bass: 1, march: .75, toll: .8 }], ['B', { brass: .9, fiddle: 1, pipe: .5, pad: 1.1, bass: 1, march: .85 }], ['A', { pipe: .9, harp: .6, pad: .7 }]], roll: 'arp8' },
     spring: { name: 'First Thaw', beat: 0.27, bar: 6,
       A: 'G4 1 B4 1 D5 1 G5 2 F#5 1|E5 2 G5 1 E5 2 D5 1|B4 2 D5 1 B4 2 G4 1|A4 2 B4 1 A4 3|G4 1 B4 1 D5 1 G5 2 A5 1|B5 2 G5 1 E5 2 F#5 1|G5 2 E5 1 D5 1 C5 1 A4 1|B4 2 A4 1 G4 3', a: 'G C G D G Em C G',
       B: 'B5 3 G5 2 B5 1|A5 3 F#5 3|G5 2 E5 1 G5 2 A5 1|B5 3 D5 3|E5 1 F#5 1 G5 1 B5 2 A5 1|G5 2 E5 1 C5 3|D5 1 E5 1 F#5 1 A5 2 F#5 1|G5 5 D5 1', b: 'Em D C G Em C D G',
@@ -49,11 +56,11 @@
   const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
   const TRIAD = { G: [43, 50, 55, 59, 62], C: [36, 48, 52, 55, 60], D: [38, 50, 54, 57, 62], Em: [40, 47, 52, 55, 59], Am: [45, 52, 57, 60, 64], Bm: [47, 54, 59, 62, 66], Dm: [38, 50, 53, 57, 62], Bb: [46, 53, 58, 62, 65], F: [41, 48, 53, 57, 60], Gm: [43, 50, 55, 58, 62], A: [45, 52, 57, 61, 64], Eb: [39, 51, 55, 58, 63] };
   const midi = n => { const m = /^([A-G]#?)(\d)$/.exec(n); return 12 * (+m[2] + 1) + STEP[m[1]]; };
-  for (const k in TRACKS) for (const p of ['A', 'B']) {
+  for (const k in TRACKS) for (const p of ['A', 'B', 'C', 'X']) if (TRACKS[k][p]) {
     const t = TRACKS[k]; t[p] = t[p].split('|').map(b => { const w = b.trim().split(/\s+/), l = []; for (let i = 0; i < w.length; i += 2) l.push([midi(w[i]), +w[i + 1]]); return l; });
-    t[p.toLowerCase()] = t[p.toLowerCase()].split(' ').map(c => TRIAD[c]);
+    if (p !== 'X') t[p.toLowerCase()] = t[p.toLowerCase()].split(' ').map(c => TRIAD[c]);
   }
-  const LOUD = { year: 1, spring: 1, summer: 1.18, autumn: 0.97, winter: 1.38, siege: 1.42 };
+  const LOUD = { year: 1, reign: 1.1, spring: 1, summer: 1.18, autumn: 0.97, winter: 1.38, siege: 1.42 };
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   let ac, master, music, tune, fx, wet, timer, bar = 0, next = 0, season = 0;
@@ -152,6 +159,7 @@
     // Underneath: how the chord is rolled.
     const soft = (x, k, v) => lute(ch[x], t + k * B, v);
     if (T.roll === 'arp6') [0, 2, 3, 4, 3, 2].forEach((x, k) => soft(x, k, k ? 0.17 : 0.36));
+    else if (T.roll === 'arp8') [0, 2, 3, 4, 3, 4, 3, 2].forEach((x, k) => { if (!w.harp || w.harp < 1 || k % 2 === 0) soft(x, k / 2, k ? (k % 4 ? 0.13 : 0.18) : 0.34); });
     else if (T.roll === 'strum4') { soft(0, 0, 0.36); soft(1, 2, 0.28); for (const k of [1, 3]) [2, 3, 4].forEach((x, j) => lute(ch[x], t + k * B + j * 0.012, 0.13)); }
     else if (T.roll === 'jig6') { soft(0, 0, 0.34); soft(1, 3, 0.26); for (const k of [2, 5]) [2, 3].forEach(x => soft(x, k, 0.15)); }
     else if (T.roll === 'slow4') [0, 2, 3, 4, 3, 2].forEach((x, k) => lute(ch[x], t + k * L / 6, k ? 0.13 : 0.3));
@@ -159,6 +167,7 @@
     if (w.drone) for (const m of [45, 52]) viol(m, t, L, 0.017 * w.drone);
     if (w.bass) { bow(ch[0], t, L * 0.45, 0.075 * w.bass, 600, 0); bow(ch[1] - (ch[1] > 50 ? 12 : 0), t + L / 2, L * 0.42, 0.055 * w.bass, 600, 0); }
     if (w.pipe2) pipe(ch[4] + (ch[4] < 64 ? 12 : 0), t, L * 0.96, 0.05 * w.pipe2);          // a held note above
+    if (w.desc) { let x = t; for (const [m, n] of T.X[b]) { pipe(m, x, n * B * 0.96, 0.05 * w.desc); x += n * B; } }      // a second flute above the tune
     if (w.toll && b % 4 === 0) chime(50, t, 0.2);
     // Drums.
     if (w.tap) { boom(t, 0.18 * w.tap); boom(t + 3 * B, 0.1 * w.tap); }
