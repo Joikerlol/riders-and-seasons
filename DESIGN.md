@@ -70,7 +70,7 @@ Scout towers extend the king's ring. A squad builds one where it stands, they wa
 
 - Simple pixel art with clear silhouettes that read on a small screen.
 - One palette per season, so the time of year is obvious at a glance.
-- One classy medieval main theme to start. Seasonal variations of it can come later.
+- One classy medieval main theme, "Candlelight in the Keep": harp, flute, mellow strings and bells, with no buzzing synth tones. Pieces for each season and for sieges are written and can come later.
 
 ## Playable demo
 
