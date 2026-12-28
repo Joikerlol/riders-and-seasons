@@ -66,7 +66,29 @@
     if (ally >= 0) posts.push({ x: S.keeps[ally].x, y: S.keeps[ally].y, r: 150, w: 1.2, k: 'ally' });
     const alarms = posts.map(p => ({ p, us: near(p, theirs, p.r) })).filter(a => a.us.length)
       .sort((a, b) => sum(b.us) * b.p.w - sum(a.us) * a.p.w);
-    for (const a of alarms) {
+    // In fog he goes by the squads he has seen lately, and never thinks a rival much weaker than himself without a look.
+    let known = sum(theirs.filter(u => u.type !== 'king'));
+    if (S.fog) {
+      const memo = ai.memo = ai.memo || {}; known = 0;
+      for (const u of theirs) if (u.type !== 'king') memo[u.id] = { p: Sim.powerOf(u), t: S.t, k: u.type };
+      for (const i in memo) if (S.t - memo[i].t > 75) delete memo[i]; else known += memo[i].p;
+      known = Math.max(known, sum(mine) * 0.75 * against);
+    }
+    // The hard king never answers with a squad or two. His whole army waits at one spot in front of the castle, on home ground.
+    // It strikes as one when it is at least as strong as anything he knows of, and otherwise lets them come.
+    const rally = Sim.nearestOpen(keep.x, keep.y + dir * 125, S.river);
+    function stand() {
+      const hits = [...new Set(alarms.flatMap(a => a.us))].filter(u => dir * (mid - u.y) < -24); if (!hits.length) return;      // a king showing himself at the bridge is bait: only what stands on this side counts
+      const home = hits.some(u => dist(u, keep) < Sim.HOME - 10), body = [...free].filter(u => home || !ai.wave || !ai.wave.ids.includes(u.id)); if (!body.length) return;
+      const men = hits.filter(u => u.type !== 'king'), fear = Math.max(sum(men), known), near1 = body.filter(u => dist(u, rally) < 95), ready = near1.length >= body.length * 0.75;
+      const worry = u => dist(u, home ? keep : rally) - (u.type === 'trebuchet' ? 1000 : 0), t = (men.length ? men : hits).slice().sort((x, y) => worry(x) - worry(y))[0];
+      const on = S.t < (ai.strike || 0) || body.some(u => u.fight), go = home || (on ? sum(body) >= sum(men) * 0.65 : body.length >= 2 && ready && sum(body) >= fear * 1.05);
+      if (go) { if (!home) ai.strike = S.t + 12; tell(body, { kind: 'go', x: t.x, y: t.y }, 'def' + ((t.x / 60) | 0) + ((t.y / 60) | 0), 5); }
+      else tell(body, { kind: 'go', x: rally.x, y: rally.y }, 'rally', 8);
+      body.forEach(u => free.delete(u));
+    }
+    if (hard) stand();
+    else for (const a of alarms) {
       const need = sum(a.us) * (hard ? 2.2 : 1.35), team = []; let have = 0;
       const pool = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id) || a.p.k === 'keep').sort((x, y) => dist(x, a.p) - dist(y, a.p));
       for (const u of pool) { if (have >= need) break; team.push(u); have += Sim.powerOf(u); }
@@ -80,18 +102,11 @@
 
     // Enemy workers on our side of the river take our fields and mines: run them off.
     const thief = S.units.filter(u => u.type === 'farmer' && Sim.foes(u.side, side) && dir * (mid - u.y) > 20 && Sim.spots(S, side, u)).sort((a, b) => dist(a, keep) - dist(b, keep))[0];
-    if (thief) { const us = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id)).sort((a, b) => dist(a, thief) - dist(b, thief))[0]; if (us) { tell([us], { kind: 'attack', tid: thief.id }, 'thief' + thief.id, 4); free.delete(us); } }
+    if (thief && (!hard || known < sum(mine) * 0.5)) { const us = [...free].filter(u => !ai.wave || !ai.wave.ids.includes(u.id)).sort((a, b) => dist(a, thief) - dist(b, thief))[0]; if (us) { tell([us], { kind: 'attack', tid: thief.id }, 'thief' + thief.id, 4); free.delete(us); } }
 
     // 2. Attack in waves, once strong enough.
-    // In fog he goes by the squads he has seen lately, and never thinks a rival much weaker than himself without a look.
-    let known = sum(theirs.filter(u => u.type !== 'king'));
-    if (S.fog) {
-      const memo = ai.memo = ai.memo || {}; known = 0;
-      for (const u of theirs) if (u.type !== 'king') memo[u.id] = { p: Sim.powerOf(u), t: S.t, k: u.type };
-      for (const i in memo) if (S.t - memo[i].t > 75) delete memo[i]; else known += memo[i].p;
-      known = Math.max(known, sum(mine) * 0.75 * against);
-    }
-    const total = sum(mine), rival = known / against;
+    // The hard king never marches blind into a fresh army: he sets out in summer, or earlier once he has beaten off an attack.
+    const total = sum(mine), rival = known / against, foesLost = S.sides.reduce((n, p, i) => n + (Sim.foes(i, side) ? p.stat.lost : 0), 0);
     if (ai.wave) {
       const w = ai.wave, us = mine.filter(u => w.ids.includes(u.id));
       const goal = target(S, side, w);
@@ -123,7 +138,7 @@
     }
     if (!ai.wave && !iceSoon && S.t > (ai.rest || [210, 130, 95][level]) && S.t < Sim.YEAR - 70) {
       const pool = [...free], strong = sum(pool), late = q >= 2;
-      if (pool.length >= 3 && (strong > rival * (late ? 0.95 : 1.1) || (pool.length >= Sim.capOf(S, side) - 1 && strong > rival * 0.8))) {
+      if (pool.length >= 3 && (!hard || S.t > 240 || foesLost - me.stat.lost >= 2) && (strong > rival * (late ? 0.95 : 1.1) || (pool.length >= Sim.capOf(S, side) - 1 && strong > rival * 0.8))) {
         const enemyHolds = S.villages.filter(v => v.owner >= 0 && Sim.foes(v.owner, side)).length;
         // Two on two: join an ally who is already at the walls, and go for the same castle.
         const four = S.sides.length > 2, pal = ally >= 0 && S.sides[ally].ai.wave, joint = pal && pal.kind === 'keep' && strong > rival * 0.8;
@@ -140,7 +155,7 @@
     const wanted = S.villages.filter(v => (v.owner < 0 || Sim.foes(v.owner, side) && !near(v, theirs, 130).length) && dir * (mid - v.y) > 0 && !(ally >= 0 && S.units.some(u => u.side === ally && dist(u, v) < 90)))
       .sort((a, b) => dist(a, keep) - dist(b, keep));
     // Outmatched, he sends no lone squad out to be picked off, but builds up at home until he can go out in force.
-    if (hard && S.t > 150 && total < rival * 0.85) wanted.length = 0;
+    if (hard && S.t > 25 && total < rival * (S.t > 150 ? 0.85 : 0.5)) wanted.length = 0;
     for (const v of wanted) {
       const us = [...free].sort((a, b) => dist(a, v) - dist(b, v))[0]; if (!us) break;
       tell([us], { kind: 'go', x: v.x, y: v.y }, 'cap' + v.i, hard ? 15 : 4); free.delete(us);
@@ -155,8 +170,8 @@
       const v = S.villages.filter(v => Sim.mends(S, side, v) && !near(v, theirs, 150).length).sort((a, b) => dist(a, u) - dist(b, u))[0];
       if (v) { if (dist(u, v) > 42) tell([u], { kind: 'go', x: v.x, y: v.y + dir * 8 }, 'rest' + v.i, 8); free.delete(u); }
     }
-    const idle = [...free].filter(u => dist(u, keep) > 170);
-    if (idle.length) tell(idle, { kind: 'back' }, 'home', 20);
+    const idle = [...free].filter(u => hard ? dist(u, rally) > 70 : dist(u, keep) > 170);
+    if (idle.length) tell(idle, hard ? { kind: 'go', x: rally.x, y: rally.y } : { kind: 'back' }, hard ? 'rally' : 'home', hard ? 12 : 20);
 
     const onIce = iceSoon ? mine.filter(wet) : [];
     if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
