@@ -92,6 +92,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     for (const m of men.values()) for (const p of m.l) if (p.fired) p.fired = Math.max(0, p.fired - dt);
     for (const a of shots) if (a.stone && a.t < dt * 1.5 && !a.hit) { a.hit = true; for (let i = 0; i < 9; i++) puffs.push({ x: a.tx + (Math.random() - 0.5) * 16, y: a.ty + (Math.random() - 0.5) * 12, t: 0.2 + Math.random() * 0.3, c: i % 2 ? '#c9c4c2' : '#8d8790' }); near({ x: a.tx, y: a.ty }) && Music.play('smash'); }
     for (const [id, m] of men) if (!seen.has(id)) { m.l.forEach(p => drop(m, p)); men.delete(id); }
+    for (const k of S.keeps) if (k.cut && k.hp > 0 && !calm && Math.random() < dt * 6) puffs.push({ x: k.x + (Math.random() - 0.5) * 60, y: k.y - Math.random() * 46, t: 0.35 + Math.random() * 0.4, c: Math.random() < 0.5 ? '#c9c4c2' : '#8d8790' });      // stones coming loose
     for (const k of S.keeps) if (k.aim && Math.random() < dt * 9) { const u = Sim.entity(S, k.aim); if (u) { shoot(k.x + (Math.random() - 0.5) * 44, k.y - 34, u.x + (Math.random() - 0.5) * 16, u.y - 4); near(k) && Music.play('arrow'); } }
     for (const l of [fallen, shots, pings, puffs]) { for (const o of l) o.t -= dt; for (let i = l.length; i--;) if (l[i].t <= 0) l.splice(i, 1); }
   }
@@ -438,8 +439,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   };
 
   const TIPS = [
+    ['You start with workers and gold, but no army. Raise soldiers below, or more workers for a richer summer.', () => S.sides[ME].stat.trained > 0],
     [() => tips.first, () => tips.orders > 0],
-    ['Raise another squad below. Every village you hold lets you lead one more.', () => S.sides[ME].stat.trained > 0],
+    ['Every village you hold brings gold and lets you lead one more squad and one more team of workers.', () => S.sides[ME].stat.trained > 2 || clock - tips.at > 12],
     ['Workers grow food in fields or dig gold at a mine. Tap a team, then tap where they should work.', () => Sim.farmersOf(S, ME).length > 1 || clock - tips.at > 25],
     ['Inside the king’s ring, troops obey at once. Send an order to a squad outside it and watch your rider go.', () => S.sides[ME].stat.sent > 0],
     ['Tap the king, then the ground, to move him up. A shorter ride means faster orders, but if he falls you lose.', () => tips.king],
@@ -448,7 +450,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function firstTip() {                               // points at the nearest free village
     const k = S.keeps[ME], v = S.villages.filter(v => v.owner < 0).sort((a, b) => Sim.dist(a, k) - Sim.dist(b, k))[0]; if (!v) return 'Tap a squad, then tap where it should go.';
     const x = v.x - k.x, y = v.y - k.y, way = (Math.abs(y) > Math.abs(x) * 0.4 ? (y < 0 ? 'north' : 'south') : ''), side = Math.abs(x) > Math.abs(y) * 0.4 ? (x < 0 ? 'west' : 'east') : '';
-    return `Tap a squad of knights, then tap the village of ${v.name} to the ${way && side ? way + '-' + side : way || side}. Holding it brings gold and room for more squads.`;
+    return `Tap a squad, then tap the village of ${v.name} to the ${way && side ? way + '-' + side : way || side}. Holding it brings gold and room for more squads.`;
   }
   function tip() {
     const el = $('#tip'); if (!tips.on || tips.i >= TIPS.length || S.over) { el.hidden = true; return; }
@@ -471,6 +473,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
       else if (e.e === 'village') { const v = S.villages[e.i]; if (mine) { say(`${v.name} is yours.${Sim.mends(S, ME, v) ? '' : ' Squads cannot heal this far from home.'}`, 'good', v); Music.play('village'); } else if (e.old === ME) { say(`${v.name} has fallen.`, 'bad', v); Music.play('alarm'); } else if (four && !foes(e.side, ME)) say(`${COLOR[e.side]} took ${v.name}.`, '', v); }
       else if (e.e === 'riderLost') { const u = mine && e.ids.length && Sim.entity(S, e.ids[0]); if (mine) { say(u ? `Rider cut down. Your ${TYPES[u.type].name.toLowerCase()} never got the order.` : 'Rider cut down on his way back.', 'bad', e); Music.play('lost'); } else if (foes(e.side, ME)) { say('You cut down an enemy rider.', 'good', e); Music.play('cut'); } fallen.push({ x: e.x, y: e.y, side: e.side, horse: true, t: 9 }); }
       else if (e.e === 'deliver' && mine) { pings.push({ x: e.x, y: e.y, t: 0.6, c: BASE.G }); Music.play('deliver'); }
+      else if (e.e === 'cut') { if (mine) { say('You hold no village, so your castle is crumbling. Take one back!', 'bad', e); Music.play('alarm'); } else if (foes(e.side, ME)) say('The rival holds no village. His castle is crumbling.', 'good', S.keeps[e.side]); }
       else if (e.e === 'hungry' && mine) { say('No food left, so your hurt squads cannot heal.', 'bad'); }
       else if (e.e === 'dead' && mine) say(e.type === 'trebuchet' ? 'You lost a trebuchet.' : e.type === 'farmer' ? 'Your workers were killed.' : `You lost a squad of ${TYPES[e.type].name.toLowerCase()}.`, 'bad', e);
       else if (e.e === 'dead' && e.type === 'farmer' && foes(e.side, ME) && near(e)) say('Enemy workers killed.', 'good', e);
@@ -560,7 +563,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 26, PROTO = 26, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 27, PROTO = 27, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
