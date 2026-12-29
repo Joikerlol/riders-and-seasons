@@ -193,6 +193,18 @@
     return false;
   }
   function land(q, river) { while (!prepare(q, river, 1e6)); return landCache[Sim.map + q + river]; }
+  // The same bridge drawn at a slant, pixel by pixel, so it stays crisp.
+  function slantBridge(g, s, q) {
+    const L0 = s.a * T - 9, L1 = s.b * T + 9, cx = (s.x + 0.5) * T, cy = (s.y + 0.5) * T, r = Math.max(-L0, L1) + 26 | 0, mod = (n, m) => ((n % m) + m) % m;
+    for (const pass of [0, 1]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = dx, y = dy - (pass ? 0 : 4), u = x * s.ux + y * s.uy, v = y * s.ux - x * s.uy, a = Math.abs(v); if (u < L0 - 2 || u > L1 + 2 || a > 21) continue; const px = cx + dx | 0, py = cy + dy | 0;
+      if (!pass) { if (a < 19) box(g, px, py, 1, 1, 'rgba(20,15,40,.35)'); continue; }
+      const knob = mod(u - L0 + 2, 11) < 5 && a > 15.5 && a < 21;
+      if (knob) box(g, px, py, 1, 1, '#c0bab9');
+      else if (a > 16.4 && a < 19.4) box(g, px, py, 1, 1, '#6b6470');
+      else if (a <= 16.4) { const plank = Math.floor((u - L0) / 4), gap = mod(u - L0, 4) >= 3 || u < L0 || u > L1, snow = q === 3 && !gap && mod(u - L0, 4) < 2 && v + 13 > plank * 7 % 9 && v + 13 < plank * 7 % 9 + 15; box(g, px, py, 1, 1, gap ? '#2a1b2e' : snow ? '#eef3f9' : plank % 2 ? '#96683f' : '#a8794a'); }
+    }
+  }
   function* paintLand(q, river, key) {
     const W = Sim.W, H = Sim.H; for (const k in landCache) if (!k.startsWith(Sim.map)) delete landCache[k];
     const c = canvas(W * T, H * T), g = c.getContext('2d'), img = g.createImageData(c.width, c.height), px = img.data;
@@ -230,7 +242,8 @@
     for (let y = 0; y < 66; y += 4) { box(g, bx * T, by - 34 + y, 32, 3, y % 8 ? '#a8794a' : '#96683f'); if (q === 3) box(g, bx * T + 3 + (y * 7) % 9, by - 34 + y, 15, 2, '#eef3f9'); }
     for (const x of [bx * T - 2, (bx + 2) * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
     }
-    for (const s of Sim.SPANS) {                          // bridges on free-form maps run up and down or across, as long as the water is wide
+    for (const s of Sim.SPANS) {                          // bridges on free-form maps run up and down, across or at a slant, as long as the water is wide
+      if (s.d === 'd') { slantBridge(g, s, q); continue; }
       const v = s.d === 'v', x = s.x0 * T - (v ? 0 : 7), y = s.y0 * T - (v ? 7 : 0), w = v ? 32 : (s.x1 - s.x0 + 1) * T + 14, l = v ? (s.y1 - s.y0 + 1) * T + 14 : 32;
       box(g, x - 3, y + 1, w + 7, l + 4, 'rgba(20,15,40,.35)'); box(g, x - 2, y - 1, w + 4, l + 2, '#2a1b2e');
       for (let k = 0; k < (v ? l : w); k += 4) { const c = k % 8 ? '#a8794a' : '#96683f'; if (v) box(g, x, y + k, w, Math.min(3, l - k), c); else box(g, x + k, y, Math.min(3, w - k), l, c); if (q === 3) { if (v) box(g, x + 3 + (k * 7) % 9, y + k, 15, 2, '#eef3f9'); else box(g, x + k, y + 3 + (k * 7) % 9, 2, 15, '#eef3f9'); } }

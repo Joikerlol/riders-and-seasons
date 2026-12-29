@@ -119,7 +119,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     g.imageSmoothingEnabled = true; g.drawImage(shade.c, 0, 0, WW, WH); g.imageSmoothingEnabled = false;
   }
   const digging = u => u.field >= 0 && !!(Sim.FIELDS[u.field] || {}).gold, job = u => digging(u) ? 'coin' : 'food';
-  const onBridge = (x, y) => Sim.SHAPE === 'free' ? Sim.SPANS.some(s => x > s.x0 * T - 8 && x < s.x1 * T + 20 && y > s.y0 * T - 9 && y < s.y1 * T + 24) : Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
+  const onBridge = (x, y) => Sim.SHAPE === 'free' ? Sim.SPANS.some(s => s.d === 'd' ? Sim.onSlant(s, x / T - 0.5, y / T - 0.5, 1.5, 1) : x > s.x0 * T - 8 && x < s.x1 * T + 20 && y > s.y0 * T - 9 && y < s.y1 * T + 24) : Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
   // A spot on the water at x, or -1 where there is none.
   const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = Sim.SHAPE === 'free' ? r * WH : WH / 2 + (r - 0.5) * (Sim.H > 70 ? 26 : 18) * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
   const near = u => Math.abs(u.x - cam.x) < vw / 2 + 20 && Math.abs(u.y - cam.y) < vh / 2 + 20;

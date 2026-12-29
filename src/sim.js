@@ -110,7 +110,7 @@
     mines: [[17, 61], [31, 44]], villages: [['Underhill', 9, 65], ['Eastgate', 35, 64], ['Hearth', 27, 60], ['Fairfield', 14, 45]], north: ['Overhill', 'Westgate', 'Hallow', 'Longacre'],
     roads: [[[21.5, 72], [21.5, 66], [21.5, 60]], [[21.5, 68], [15, 67], [9, 66]], [[21.5, 67], [28, 66], [35, 65]], [[21.5, 61], [24, 61], [27, 61]], [[9, 66], [10, 59], [10.5, 52.5], [12, 47], [21.5, 39.5]], [[35, 65], [33, 58], [32.5, 52.5], [31, 47], [21.5, 39.5]]] });
   // Concepts with free shapes. Only one half is written down; the other is the same turned half a circle, so both sides always get the same land.
-  // water and rock are curves through points (with a width), isles are ovals of land in open water, spans are bridges: [x, y, 'v' up and down or 'h' across].
+  // water and rock are curves through points (with a width), isles are ovals of land in open water, spans are bridges: [x, y, 'v' up and down or 'h' across], or 'd' at a slant with its direction.
   const FREE = { W: 44, H: 80, players: 2, homes: [0], cap: 6, shape: 'free', bridges: [], fords: [], wave: [0.28, 0] };
   const circle = (cx, cy, rx, ry, a, b) => { const l = []; for (let i = 0; i <= 24; i++) { const t = (a + (b - a) * i / 24) * Math.PI / 180; l.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]); } return l; };
   const coil = (cx, cy, sx, sy, r0, k, a, b) => { const l = []; for (let i = 0; i <= 60; i++) { const d = a + (b - a) * i / 60, t = d * Math.PI / 180, r = r0 + k * (d - a) / 360; l.push([cx + Math.cos(t) * r * sx, cy + Math.sin(t) * r * sy]); } return l; };
@@ -123,9 +123,9 @@
   // Four quarters cut by a cross of water, with an island in the middle. The castles stand in opposite corners, and two quarters lie open to be settled.
   MAPS.quarters = Object.assign({}, FREE, { title: 'The Four Quarters', keeps: [[9, 66]], ways: [8, 34], center: 'Four Winds',
     water: [[circle(21.5, 39.5, 8, 8, 0, 360), 1], [[[21.5, 47.5], [20.5, 55], [23, 64], [21.5, 71], [21.5, 84]], 1], [[[29.5, 39.5], [36, 38.5], [47, 40]], 1]],
-    spans: [[16, 45, 'v'], [26, 45, 'v'], [21, 57, 'h'], [35, 39, 'v']], shallows: [[22, 69, 'h']],
-    mines: [[15, 52], [39, 57]], villages: [['Westbury', 15, 65], ['Longmoor', 6, 50], ['Newfield', 31, 66], ['Haverhill', 32, 51]], north: ['Eastbury', 'Kirkmoor', 'Oldfield', 'Rotherhill'],
-    roads: [[[9, 67], [9, 60], [8, 51], [8.5, 39.5]], [[9, 61], [15, 58], [21, 57.5], [30, 57.5], [33, 53], [35.5, 46], [35.5, 39.5]], [[9, 58], [16, 50], [16.5, 45], [21.5, 40]], [[33, 53], [27, 49], [26.5, 45], [21.5, 40]], [[30, 57.5], [31, 67]]] });
+    spans: [[15.84, 45.16, 'd', 1, -1], [27.16, 45.16, 'd', -1, -1], [21, 57, 'h'], [35, 39, 'v']], shallows: [[22, 69, 'h']],
+    mines: [[4, 59], [39, 57]], villages: [['Westbury', 16, 70], ['Longmoor', 6, 50], ['Newfield', 31, 66], ['Haverhill', 32, 51]], north: ['Eastbury', 'Kirkmoor', 'Oldfield', 'Rotherhill'],
+    roads: [[[9, 67], [9, 60], [8, 51], [8.5, 39.5]], [[9, 68], [12, 70], [16, 71]], [[9, 61], [15, 58], [21, 57.5], [30, 57.5], [33, 53], [35.5, 46], [35.5, 39.5]], [[9, 58], [11, 51], [13.5, 47.5], [21.5, 39.5]], [[33, 53], [31.5, 50], [29.5, 47.5], [21.5, 39.5]], [[30, 57.5], [31, 67]]] });
   // A ring of mountains round a green bowl with rich mines and a lake. One gate toward each castle, and a high road at each side that winter closes.
   MAPS.crater = Object.assign({}, FREE, { title: 'The Crater', keeps: [[21.5, 71]], ways: [3, 39],
     rock: [[circle(21.5, 39.5, 14, 17, 12, 79), 0.72], [circle(21.5, 39.5, 14, 17, 101, 168), 0.72], [circle(21.5, 39.5, 14, 17, 12, 0), 0.72]],
@@ -195,10 +195,13 @@
       const wet = k => [0, 1].some(e => { const px = d === 'v' ? x + e : k, py = d === 'v' ? k : y + e; return px >= 0 && py >= 0 && px < W && py < H && sample(F, px, py) < lim; }); let a = d === 'v' ? y : x, b = a; while (wet(a - 1)) a--; while (wet(b + 1)) b++;
       return d === 'v' ? { d, x0: x, x1: x + 1, y0: a, y1: b } : { d, x0: a, x1: b, y0: y, y1: y + 1 };
     });
-    SPANS = reach(M.spans, FW, 1.75); SHALLOWS = reach(M.shallows, FW, 1.75); SNOW = reach(M.snow, FR, 2.4).concat(reach(M.gates, FR, 2.4).map(s => Object.assign(s, { open: true })));      // gates stay open all year
+    // a slanted bridge is a strip through its middle point; it too ends where the land begins
+    const slant = (M.spans || []).filter(s => s[2] === 'd').flatMap(([x, y, , ux, uy]) => { const n = Math.hypot(ux, uy); ux /= n; uy /= n; let a = 0, b = 0; const wet = k => [-1, 0, 1].some(e => sample(FW, x + ux * k - uy * e, y + uy * k + ux * e) < 1.7); while (wet(a - 0.25)) a -= 0.25; while (wet(b + 0.25)) b += 0.25; return [{ d: 'd', x, y, ux, uy, a, b }, { d: 'd', x: W - 1 - x, y: H - 1 - y, ux: -ux, uy: -uy, a, b }]; });
+    SPANS = reach((M.spans || []).filter(s => s[2] !== 'd'), FW, 1.75).concat(slant); SHALLOWS = reach(M.shallows, FW, 1.75); SNOW = reach(M.snow, FR, 2.4).concat(reach(M.gates, FR, 2.4).map(s => Object.assign(s, { open: true })));      // gates stay open all year
   }
   function sample(F, x, y) { const w = W * Q + 1, fx = Math.max(0, Math.min(W * Q - 0.01, (x + 0.5) * Q)), fy = Math.max(0, Math.min(H * Q - 0.01, (y + 0.5) * Q)), i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, k = j * w + i; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + w] * (1 - a) + F[k + w + 1] * a) * b; }
-  const within = (l, x, y, e) => l.some(s => x >= s.x0 - e && x <= s.x1 + e && y >= s.y0 - e && y <= s.y1 + e);
+  const onSlant = (s, x, y, side, end) => { const dx = x - s.x, dy = y - s.y, u = dx * s.ux + dy * s.uy; return u > s.a - end && u < s.b + end && Math.abs(dy * s.ux - dx * s.uy) < side; };
+  const within = (l, x, y, e) => l.some(s => s.d === 'd' ? onSlant(s, x, y, 1.1 + e, 0.9 + e) : x >= s.x0 - e && x <= s.x1 + e && y >= s.y0 - e && y <= s.y1 + e);
   function waterDist(x, y) {
     const c = H / 2 - 0.5; if (M.shape === 'free') return sample(FW, x, y);
     if (!M.shape) return Math.abs(y - riverY(x));
@@ -827,7 +830,7 @@
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
   const api = { LEASH, homeSide, mends, T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
-    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, ROCK, PASS, waterDist, stoneDist, fordAt, crossings, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
+    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, ROCK, PASS, waterDist, stoneDist, onSlant, fordAt, crossings, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
   for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES, WAYS: () => M.ways || [FORDS[0], BRIDGES[BRIDGES.length - 1]], SHAPE: () => M.shape || 'river', SPANS: () => SPANS, SNOW: () => SNOW, HIGH: () => M.high || [], GAPS: () => (M.gaps || []).concat(M.high || []), TITLE: () => M.title || '' })) Object.defineProperty(api, k, { get, enumerable: true });
   load('duel');
