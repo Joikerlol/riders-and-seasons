@@ -119,9 +119,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     g.imageSmoothingEnabled = true; g.drawImage(shade.c, 0, 0, WW, WH); g.imageSmoothingEnabled = false;
   }
   const digging = u => u.field >= 0 && !!(Sim.FIELDS[u.field] || {}).gold, job = u => digging(u) ? 'coin' : 'food';
-  const onBridge = x => Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
+  const onBridge = (x, y) => Sim.SHAPE === 'free' ? Sim.SPANS.some(s => x > s.x0 * T - 8 && x < s.x1 * T + 20 && y > s.y0 * T - 9 && y < s.y1 * T + 24) : Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
   // A spot on the water at x, or -1 where there is none.
-  const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = WH / 2 + (r - 0.5) * (Sim.H > 70 ? 26 : 18) * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
+  const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = Sim.SHAPE === 'free' ? r * WH : WH / 2 + (r - 0.5) * (Sim.H > 70 ? 26 : 18) * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
   const near = u => Math.abs(u.x - cam.x) < vw / 2 + 20 && Math.abs(u.y - cam.y) < vh / 2 + 20;
   function drop(m, p) { if (foggy() && foes(m.side, ME) && !Sim.spots(S, ME, p, 20)) return; if (fallen.length < 90) fallen.push({ x: p.x + (Math.random() - 0.5) * 9, y: p.y + (Math.random() - 0.5) * 12, side: m.side, horse: m.type === 'knight' || m.type === 'king', t: 9 }); }
   function shoot(x, y, tx, ty) { if (shots.length < 160) { const d = 0.25 + Math.hypot(tx - x, ty - y) / 260; shots.push({ x, y, tx, ty, d, t: d }); } }
@@ -160,10 +160,10 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const onSnow = q === 3, sees = (x, y, m) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
     if (S.river !== 'ice') {                          // glints drifting downstream
       g.fillStyle = 'rgba(225,242,250,.75)';
-      for (let i = 0; i < WW / 12; i++) { const x = (Sim.hash(i, 5) * WW + clock * (S.river === 'flood' ? 17 : 8)) % WW; const y = waterY(x, Sim.hash(i, 8), 2.3); if (y < 0 || onBridge(x)) continue; g.fillRect(x | 0, y | 0, 3 + i % 3, 1); }
+      for (let i = 0; i < WW / 12; i++) { const x = (Sim.hash(i, 5) * WW + clock * (S.river === 'flood' ? 17 : 8)) % WW; const y = waterY(x, Sim.hash(i, 8), 2.3); if (y < 0 || onBridge(x, y)) continue; g.fillRect(x | 0, y | 0, 3 + i % 3, 1); }
     } else if (S.t > Sim.THAW - 30) {                 // cracks spread before the thaw
       const k = (S.t - Sim.THAW + 30) / 30; g.fillStyle = '#2d6ba2';
-      for (let i = 0; i < WW * 0.45 * k; i++) { const x = Sim.hash(i, 15) * WW; const y = waterY(x, Sim.hash(i, 18), 3); if (y < 0 || onBridge(x)) continue; g.fillRect(x | 0, y | 0, 4 + i % 7, 1 + i % 2); }
+      for (let i = 0; i < WW * 0.45 * k; i++) { const x = Sim.hash(i, 15) * WW; const y = waterY(x, Sim.hash(i, 18), 3); if (y < 0 || onBridge(x, y)) continue; g.fillRect(x | 0, y | 0, 4 + i % 7, 1 + i % 2); }
     }
     const king = Sim.kingOf(S, ME), picked = sel.size > 0, a1 = calm ? 0 : -clock * 0.02;
     if (king) {                                       // the ring in which orders are instant

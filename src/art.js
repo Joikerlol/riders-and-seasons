@@ -208,7 +208,7 @@
       const river2 = Sim.waterDist(fx - 0.5, fy - 0.5) + wob * 0.6, stone = Sim.stoneDist(fx - 0.5, fy - 0.5) + wob * 0.8, wide = widths[river];
       const hx = Math.min(W * 2 - 1, fx * 2 | 0), hy = Math.min(H * 2 - 1, fy * 2 | 0), ax = fx * 2 - hx, ay = fy * 2 - hy, k = hy * (W * 2 + 1) + hx, s = W * 2 + 1;
       const road = (rd[k] * (1 - ax) + rd[k + 1] * ax) * (1 - ay) + (rd[k + s] * (1 - ax) + rd[k + s + 1] * ax) * ay + wob * 0.5;
-      const ford = Sim.FORDS.some(f => fx > f - 0.1 && fx < f + 2.1);
+      const ford = Sim.fordAt(fx, fy), pass = stone < 2.35 && Sim.SNOW.length ? Sim.SNOW.find(s => fx > s.x0 - 0.1 && fx < s.x1 + 1.1 && fy > s.y0 - 0.1 && fy < s.y1 + 1.1) : null, buried = !!pass;
       let col;
       if (river2 < wide) {
         col = P.water[level(noise(fx * 0.9 + 5, fy * 2.2) * 0.8 + 0.1)];
@@ -216,8 +216,8 @@
         if (river === 'low' && ford) col = noise(x / 4, y / 3 + 80) > 0.52 ? (even ? [168, 160, 150] : [146, 138, 134]) : [120, 176, 196];
         if (river2 > wide - 0.12 && river !== 'ice') col = [206, 230, 240];
       } else if (river2 < wide + 0.35) col = P.shore.map(v => v - (h > 0.75 ? 14 : 0));
-      else if (stone < 2.35 && gapDist(fx) > 1.15 + noise(fx * 2 + 3, fy * 1.6) * 0.5) col = q === 3 ? (n > 0.5 ? [196, 204, 220] : [168, 174, 194]) : n > 0.55 ? [134, 124, 126] : even && n > 0.4 ? [122, 112, 116] : [108, 99, 106];
-      else if (stone < 2.35 && Sim.HIGH.some(b => Math.abs(fx - b - 1) < 1.8)) col = river === 'ice' ? (n > 0.55 ? [250, 252, 255] : even ? [226, 235, 246] : [238, 244, 251]) : P.road[h > 0.9 ? 2 : level(n) > 1 ? 1 : 0];      // the high road, buried in winter
+      else if (!buried && stone < 2.35 && gapDist(fx) > 1.15 + noise(fx * 2 + 3, fy * 1.6) * 0.5) col = q === 3 ? (n > 0.5 ? [196, 204, 220] : [168, 174, 194]) : n > 0.55 ? [134, 124, 126] : even && n > 0.4 ? [122, 112, 116] : [108, 99, 106];
+      else if (buried || stone < 2.35 && Sim.HIGH.some(b => Math.abs(fx - b - 1) < 1.8)) col = river === 'ice' && !(pass && pass.open) ? (n > 0.55 ? [250, 252, 255] : even ? [226, 235, 246] : [238, 244, 251]) : P.road[h > 0.9 ? 2 : level(n) > 1 ? 1 : 0];      // the high road, buried in winter
       else if (road < 0.62) col = P.road[h > 0.93 ? 2 : level(n) > 1 ? 1 : 0];
       else if (road < 0.74 && even) col = P.road[2];
       else { col = P.grass[level(n)]; if (h > 0.985) col = P.grass[2].map(v => Math.min(255, v + 12)); else if (h < 0.0032 && (q !== 2 || h < 0.0026)) col = P.dots[(h * 1e6 | 0) % 3]; else if (h < 0.02) col = P.grass[0].map(v => v - 12); }
@@ -230,18 +230,25 @@
     for (let y = 0; y < 66; y += 4) { box(g, bx * T, by - 34 + y, 32, 3, y % 8 ? '#a8794a' : '#96683f'); if (q === 3) box(g, bx * T + 3 + (y * 7) % 9, by - 34 + y, 15, 2, '#eef3f9'); }
     for (const x of [bx * T - 2, (bx + 2) * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
     }
+    for (const s of Sim.SPANS) {                          // bridges on free-form maps run up and down or across, as long as the water is wide
+      const v = s.d === 'v', x = s.x0 * T - (v ? 0 : 7), y = s.y0 * T - (v ? 7 : 0), w = v ? 32 : (s.x1 - s.x0 + 1) * T + 14, l = v ? (s.y1 - s.y0 + 1) * T + 14 : 32;
+      box(g, x - 3, y + 1, w + 7, l + 4, 'rgba(20,15,40,.35)'); box(g, x - 2, y - 1, w + 4, l + 2, '#2a1b2e');
+      for (let k = 0; k < (v ? l : w); k += 4) { const c = k % 8 ? '#a8794a' : '#96683f'; if (v) box(g, x, y + k, w, Math.min(3, l - k), c); else box(g, x + k, y, Math.min(3, w - k), l, c); if (q === 3) { if (v) box(g, x + 3 + (k * 7) % 9, y + k, 15, 2, '#eef3f9'); else box(g, x + k, y + 3 + (k * 7) % 9, 2, 15, '#eef3f9'); } }
+      for (const e of [0, 1]) { if (v) { const a = e ? x + w - 1 : x - 2; box(g, a, y - 1, 3, l + 2, '#6b6470'); for (let k = 0; k < l; k += 11) box(g, a - 1, y - 2 + k, 5, 5, '#c0bab9'); } else { const a = e ? y + l - 1 : y - 2; box(g, x - 1, a, w + 2, 3, '#6b6470'); for (let k = 0; k < w; k += 11) box(g, x - 2 + k, a - 1, 5, 5, '#c0bab9'); } }
+    }
     // mountains: overlapping peaks, lit from the west, with snow on the high ones
-    if (Sim.SHAPE === 'ridge' || Sim.SHAPE === 'walls') {
+    if (Sim.grid.includes(Sim.ROCK)) {
       const pk = [];
       for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) if (Sim.grid[ty * W + tx] === Sim.ROCK) { const a = hash(tx * 7 + 3, ty * 5 + 1); if (a < 0.62) pk.push({ x: tx * T + 8 + (hash(tx, ty + 40) - 0.5) * 9 | 0, y: ty * T + 15, h: 15 + a * 22 | 0 }); }
       const D = q === 3 ? ['#5b5870', '#8f93ab', '#c3cbdc', '#f7fafd'] : ['#4a4250', '#7a6f78', '#a59a9b', '#f3f1ee'];
       for (const m of pk.sort((a, b) => a.y - b.y)) {
-        const room = (gapDist(m.x / T) - 1.1) * T; if (room < 6) continue; m.h = Math.min(m.h, Math.floor(room / 0.62));      // peaks grow smaller toward a pass, so none is cut off
+        let room = (gapDist(m.x / T) - 1.1) * T; if (Sim.SHAPE === 'free') { const clear = d => [2, 8, 14].every(u => { const t = Sim.tileAt(m.x + d, m.y - u); return t !== Sim.ROAD && t !== Sim.PASS && t !== Sim.BRIDGE; }); room = 26; for (let d = 2; d < 26; d += 2) if (!clear(d) || !clear(-d)) { room = d - 2; break; } } if (room < 6) continue; m.h = Math.min(m.h, Math.floor(room / 0.62));      // peaks grow smaller toward a pass, so none is cut off
         for (let r = 0; r <= m.h; r++) {
           const half = Math.round(r * 0.62) + 1, y = m.y - m.h + r, jag = hash(m.x + r, m.y) * 3 | 0, cap = q === 3 ? m.h * 0.62 : m.h > 23 ? m.h * 0.27 : 0, snow = r < cap + (r % 3) - 1;
           for (let x = -half; x <= half; x++) { const edge = x === -half || x === half || r === 0; box(g, m.x + x, y, 1, 1, edge ? D[0] : x < jag - 1 ? (snow ? D[3] : D[2]) : snow ? (q === 3 ? '#cfd9e8' : '#c9ccd6') : D[1]); }
         }
       }
+      if (river === 'ice') for (const s of Sim.SNOW) if (!s.open) for (let k = 0; k < 3; k++) for (const e of [0, 1]) { const v = s.d === 'v', x = v ? (e ? (s.x1 + 1) * T + 1 : s.x0 * T - 3) : s.x0 * T + 4 + k * (s.x1 - s.x0) * T / 2, y = v ? s.y0 * T + 12 + k * (s.y1 - s.y0) * T / 2 : (e ? (s.y1 + 1) * T + 8 : s.y0 * T); box(g, x, y - 9, 2, 10, '#7a4a2c'); box(g, x, y - 9, 2, 2, '#d9542f'); }
       if (river === 'ice') for (const b of Sim.HIGH) for (const s of [-3, 33]) for (let k = -2; k <= 2; k += 2) { const y = (Sim.riverY(b + 0.5) + 0.5 + k) * T; box(g, b * T + s, y - 9, 2, 10, '#7a4a2c'); box(g, b * T + s, y - 9, 2, 2, '#d9542f'); }      // marker poles beside the buried road
     }
     // the fixed fields that farmers work

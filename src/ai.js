@@ -211,7 +211,14 @@
     if (idle.length) tell(idle, hard ? { kind: 'go', x: rally.x, y: rally.y } : { kind: 'back' }, hard ? 'rally' : 'home', hard ? 12 : 20);
 
     const onIce = iceSoon ? mine.filter(wet) : [];
-    if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
+    // Where there is ice on every side the way home may cross it, so everyone makes for the nearest shore instead, the king first.
+    const lakes = Sim.SHAPE !== 'river', shore = u => Sim.nearestOpen(u.x, u.y, 'flood');
+    if (lakes) for (const u of onIce) { const p = shore(u); tell([u], { kind: 'go', x: p.x, y: p.y }, 'shore', 6); }
+    else if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
+    if (lakes && S.river === 'ice' && S.t > Sim.THAW - 45) {
+      if (!king.inside && S.t > (ai.kice || 0)) { ai.kice = S.t + 5; const p = shore(king); if (dist(p, king) > 20 || king.path.length) Sim.issue(S, side, [king.id], { kind: 'go', x: p.x, y: p.y }); ai.kx = p.x; ai.ky = p.y; }
+      return;
+    }
 
     // 4. The king stays behind his army, close enough to command it.
     let post = null;                                        // null: inside the castle
@@ -226,7 +233,7 @@
     if (hard && !post && front && !ai.wave && S.t > 30 && king.hp > king.max * 0.8 && near(rally, mine, 110).length >= 2) post = { x: rally.x + (keep.x - rally.x) * 0.4, y: rally.y - dir * 100 };
     if (near(king, theirs, hard ? 150 : 125).length || post && near(post, theirs, 125).length) post = null;
     if (!post) { if (!king.inside && king.mode !== 'back') Sim.issue(S, side, [king.id], { kind: 'back' }); ai.kx = keep.x; ai.ky = keep.y; return; }
-    const safe = Sim.nearestOpen(post.x, post.y, S.river);
+    const safe = Sim.nearestOpen(post.x, post.y, lakes && S.river === 'ice' ? 'flood' : S.river);
     if (Math.hypot(safe.x - (ai.kx || king.x), safe.y - (ai.ky || king.y)) > 34) {
       ai.kx = safe.x; ai.ky = safe.y; Sim.issue(S, side, [king.id], { kind: 'go', x: safe.x, y: safe.y });
     }
