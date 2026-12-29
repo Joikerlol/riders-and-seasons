@@ -86,7 +86,7 @@
     // Only when what he has seen is clearly too much for him does he give the ground up and wait in front of the castle.
     const seen = hard ? sum(theirs.filter(u => u.type !== 'king')) + Object.keys(ai.memo || {}).reduce((n, i) => n + (theirs.some(u => u.id == i) || S.t - ai.memo[i].t > 90 ? 0 : ai.memo[i].p), 0) : 0;
     const force = sum(mine.filter(u => u.type !== 'trebuchet')), homeV = S.villages.filter(v => dir * (mid - v.y) > 0).sort((a, b) => dir * (b.y - a.y) || dist(a, keep) - dist(b, keep));
-    const fwd = homeV.filter(v => dist(v, keep) < 340).sort((a, b) => dir * (b.y - a.y))[0] || homeV[0];
+    const fwd = homeV.filter(v => dist(v, keep) < 340 * (S.sides.length === 2 ? Math.max(1, Sim.H / 60) : 1)).sort((a, b) => dir * (b.y - a.y))[0] || homeV[0];
     if (P.home && S.t < P.home && slain - me.stat.lost < 2) ai.shy = true; else if (hard) { const few = S.t > 60 && mine.length < (ai.shy ? 4 : 3) && known > force * 0.7; if (ai.shy) { if (seen < force * 1.05 && !few) ai.shy = false; } else if ((seen > force * 1.3 || few) && S.t > 14 && !(mine.some(u => u.fight) && force > seen * 0.55)) ai.shy = true; }
     // Winning, he keeps the ground he has won: the army stands at the foremost village it holds across the river.
     const adv = hard && !ai.shy && S.sides.length === 2 && force > known * 1.2 && S.villages.filter(v => v.owner === side && dir * (mid - v.y) < 0).sort((a, b) => dir * (a.y - b.y))[0];

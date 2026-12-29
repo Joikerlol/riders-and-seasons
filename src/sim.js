@@ -91,6 +91,24 @@
     keeps: [[17.5, 52]], homes: [0], mines: [[27, 36]], villages: [['Oakley', 7, 47], ['Fernhill', 29, 46], ['Brackley', 10, 36]], north: ['Rowan', 'Ashcombe', 'Hollin'],
     roads: [[[17.5, 53], [17.5, 45], [19, 40], [17.5, 35], [17.5, 29.5]], [[17.5, 49], [12, 49], [7, 48]], [[17.5, 48], [23, 48], [29, 47]], [[19, 40], [14, 38], [10, 37]],
       [[7, 48], [5, 42], [10, 37], [6.5, 32], [6.5, 27]], [[29, 47], [30, 41], [27, 38], [29, 32]]] };
+  // Concepts for a large one-on-one map: half as big again, four villages and two mines each, room to raise an army before it is needed.
+  const BIG = { W: 44, H: 80, players: 2, keeps: [[21.5, 71]], homes: [0], cap: 8 };      // cap: squads allowed before villages, 4 on the other maps
+  // Today's river valley, stretched: three bridges and two fords, villages set well apart.
+  MAPS.valley = Object.assign({}, BIG, { title: 'The Long Valley', bridges: [9, 21, 33], fords: [15, 27], wave: [0.28, 2], ways: [9, 33],
+    mines: [[17, 56], [37, 53]], villages: [['Ashford', 9, 65], ['Hollybrook', 34, 63], ['Stowe', 9, 50], ['Marlow', 28, 48]], north: ['Thornby', 'Westmark', 'Ravensea', 'Fenby'],
+    roads: [[[21.5, 72], [21.5, 64], [21.5, 52], [21.5, 39.5]], [[21.5, 68], [15, 67], [9, 66]], [[21.5, 66], [28, 65], [34, 64]], [[9, 66], [8, 57], [9, 51], [9.5, 39.5]], [[34, 64], [33, 55], [33.5, 39.5]], [[21.5, 52], [25, 50], [28, 49]]] });
+  // Two rivers with a broad green between them. Bridges only at the sides until summer opens the ford in the middle.
+  MAPS.rivers = Object.assign({}, BIG, { title: 'Two Rivers', shape: 'twin', plain: 8, sep: 10, bridges: [8, 34], fords: [21], wave: [0.3, 1], ways: [8, 34],
+    mines: [[16, 59], [34, 45]], villages: [['Bridgend', 10, 66], ['Lowmoor', 33, 65], ['Amberley', 28, 57], ['Greenholm', 14, 43]], north: ['Highgate', 'Norwell', 'Copley', 'Whitholm'],
+    roads: [[[21.5, 72], [21.5, 62], [21.5, 49.5], [21.5, 39.5]], [[21.5, 68], [15, 68], [10, 67]], [[21.5, 67], [28, 67], [33, 66]], [[10, 67], [8, 60], [8.5, 49.5], [9, 45], [14, 44], [21.5, 39.5]], [[33, 66], [35, 58], [34.5, 49.5], [34.5, 39.5]], [[21.5, 60], [25, 59], [28, 58]]] });
+  // Two lakes side by side: a causeway between them, a path round each, and in winter one great frozen field.
+  MAPS.lakes = Object.assign({}, BIG, { title: 'Twin Lakes', shape: 'lakes', lakes: [[11.5, 6.4, 8.2], [31.5, 6.4, 8.2]], bridges: [], fords: [], wave: [0.28, 0], ways: [1, 41],
+    mines: [[28, 57], [5, 57]], villages: [['Reedmere', 10, 66], ['Eastwick', 34, 65], ['Causey', 18, 54], ['Shoreham', 38, 53]], north: ['Osmere', 'Coldharbour', 'Pikeford', 'Ternley'],
+    roads: [[[21.5, 72], [21.5, 62], [21.5, 50], [21.5, 39.5]], [[21.5, 68], [15, 68], [10, 67]], [[21.5, 67], [28, 67], [34, 66]], [[10, 67], [4, 60], [2.5, 50], [2.5, 39.5]], [[34, 66], [38, 60], [39, 53], [40.5, 46], [40.5, 39.5]], [[21.5, 57], [19, 55]]] });
+  // Each kingdom sits behind its own mountains, with two gates to guard. Between them lies one wide field.
+  MAPS.field = Object.assign({}, BIG, { title: 'King’s Field', shape: 'walls', plain: 11, sep: 13, bridges: [], fords: [], wave: [0.35, 0.9], gaps: [10, 32], high: [], ways: [10, 32],
+    mines: [[17, 61], [31, 44]], villages: [['Underhill', 9, 65], ['Eastgate', 35, 64], ['Hearth', 27, 60], ['Fairfield', 14, 45]], north: ['Overhill', 'Westgate', 'Hallow', 'Longacre'],
+    roads: [[[21.5, 72], [21.5, 66], [21.5, 60]], [[21.5, 68], [15, 67], [9, 66]], [[21.5, 67], [28, 66], [35, 65]], [[21.5, 61], [24, 61], [27, 61]], [[9, 66], [10, 59], [10.5, 52.5], [12, 47], [21.5, 39.5]], [[35, 65], [33, 58], [32.5, 52.5], [31, 47], [21.5, 39.5]]] });
   const GRASS = 0, TREE = 1, RIVER = 2, BRIDGE = 3, FORD = 4, ROAD = 5, WALL = 6, ROCK = 7, PASS = 8;
 
   function segDist(px, py, a, b) {
@@ -125,11 +143,14 @@
     const c = H / 2 - 0.5;
     if (!M.shape) return Math.abs(y - riverY(x));
     if (M.shape === 'island') { const a = arms(x), k = Math.min(1.6, Math.abs(arms(x + 0.5) - arms(x - 0.5))); return Math.min(Math.abs(y - c - a), Math.abs(y - c + a)) / Math.sqrt(1 + k * k * 0.5); }
+    if (M.shape === 'twin') return Math.min(Math.abs(y - bank(x)), Math.abs(y - (H - 1 - bank(W - 1 - x))));
+    if (M.shape === 'lakes') return M.lakes.reduce((d, l) => Math.min(d, 1.7 + (Math.hypot((x - l[0]) / l[1], (y - c) / l[2]) - 1) * l[1]), 99);
     if (M.shape === 'lake') return 1.7 + (Math.hypot((x - W / 2 + 0.5) / M.lake[0], (y - c) / M.lake[1]) - 1) * Math.min(M.lake[0], M.lake[1]);
     return 99;
   }
-  const stoneDist = (x, y) => M.shape === 'ridge' ? Math.abs(y - riverY(x)) : 99;      // the same for a mountain ridge
-  const crossings = x => M.shape === 'island' ? [H / 2 - 0.5 - arms(x), H / 2 - 0.5 + arms(x)].filter((y, i, l) => !i || y - l[0] > 1) : [riverY(x)];
+  const bank = x => H / 2 - 0.5 + M.sep + Math.sin(x * M.wave[0]) * M.wave[1];      // the near one of two rivers, or two ridges; the far one mirrors it
+  const stoneDist = (x, y) => M.shape === 'ridge' ? Math.abs(y - riverY(x)) : M.shape === 'walls' ? Math.min(Math.abs(y - bank(x)), Math.abs(y - (H - 1 - bank(W - 1 - x)))) : 99;      // the same for a mountain ridge
+  const crossings = x => M.shape === 'twin' ? [H - 1 - bank(W - 1 - x), bank(x)] : M.shape === 'island' ? [H / 2 - 0.5 - arms(x), H / 2 - 0.5 + arms(x)].filter((y, i, l) => !i || y - l[0] > 1) : [riverY(x)];
   function load(name) {
     if (!MAPS[name]) name = 'duel'; if (name === map) return api;
     map = name; M = MAPS[name]; W = M.W; H = M.H; WW = W * T; WH = H * T;
@@ -173,7 +194,7 @@
         const nearV = VILLAGES.some(q => Math.abs(q.tx - x) < 4 && Math.abs(q.ty - y) < 4);
         const nearK = KEEPS.some(q => Math.hypot(q.tx - x, q.ty - y) < 7);
         const shore = Math.min(wd, sd) < 3, nearF = FIELDS.concat(PLOTS).some(f => Math.abs(f.x / T - 0.5 - x) < 2.2 && Math.abs(f.y / T - 0.5 - y) < 2.2);
-        if (!nearV && !nearF && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > (M.dense || 0.57)) v = TREE;
+        if (!nearV && !nearF && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > (M.plain && Math.abs(y - H / 2 + 0.5) < M.plain ? 0.7 : M.dense || 0.57)) v = TREE;      // open country in the middle, where armies meet
       }
       grid[y * W + x] = v;
     }
@@ -326,7 +347,7 @@
   const menOf = u => Math.ceil(u.hp / TYPES[u.type].hp);
   const owned = (S, s) => S.villages.filter(v => v.owner === s).length;
   const teamOwns = (S, s) => S.villages.filter(v => v.owner >= 0 && !foes(v.owner, s)).length;
-  const capOf = (S, s) => 4 + owned(S, s);
+  const capOf = (S, s) => (M.cap || 4) + owned(S, s);      // a large map may allow a larger army
   const powerOf = u => TYPES[u.type].power * u.hp / u.max;
   function income(S, s) {
     const q = seasonAt(S.t), o = owned(S, s);

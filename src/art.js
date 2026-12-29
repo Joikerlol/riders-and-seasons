@@ -231,7 +231,7 @@
     for (const x of [bx * T - 2, (bx + 2) * T - 1]) { box(g, x, by - 35, 3, 68, '#6b6470'); for (let y = 0; y < 66; y += 11) box(g, x - 1, by - 36 + y, 5, 5, '#c0bab9'); }
     }
     // mountains: overlapping peaks, lit from the west, with snow on the high ones
-    if (Sim.SHAPE === 'ridge') {
+    if (Sim.SHAPE === 'ridge' || Sim.SHAPE === 'walls') {
       const pk = [];
       for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) if (Sim.grid[ty * W + tx] === Sim.ROCK) { const a = hash(tx * 7 + 3, ty * 5 + 1); if (a < 0.62) pk.push({ x: tx * T + 8 + (hash(tx, ty + 40) - 0.5) * 9 | 0, y: ty * T + 15, h: 15 + a * 22 | 0 }); }
       const D = q === 3 ? ['#5b5870', '#8f93ab', '#c3cbdc', '#f7fafd'] : ['#4a4250', '#7a6f78', '#a59a9b', '#f3f1ee'];

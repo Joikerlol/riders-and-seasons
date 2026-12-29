@@ -121,7 +121,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   const digging = u => u.field >= 0 && !!(Sim.FIELDS[u.field] || {}).gold, job = u => digging(u) ? 'coin' : 'food';
   const onBridge = x => Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
   // A spot on the water at x, or -1 where there is none.
-  const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = WH / 2 + (r - 0.5) * 18 * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
+  const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = WH / 2 + (r - 0.5) * (Sim.H > 70 ? 26 : 18) * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
   const near = u => Math.abs(u.x - cam.x) < vw / 2 + 20 && Math.abs(u.y - cam.y) < vh / 2 + 20;
   function drop(m, p) { if (foggy() && foes(m.side, ME) && !Sim.spots(S, ME, p, 20)) return; if (fallen.length < 90) fallen.push({ x: p.x + (Math.random() - 0.5) * 9, y: p.y + (Math.random() - 0.5) * 12, side: m.side, horse: m.type === 'knight' || m.type === 'king', t: 9 }); }
   function shoot(x, y, tx, ty) { if (shots.length < 160) { const d = 0.25 + Math.hypot(tx - x, ty - y) / 260; shots.push({ x, y, tx, ty, d, t: d }); } }
