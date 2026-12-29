@@ -71,7 +71,27 @@
         [[14.5, 44], [18, 43], [21, 42]], [[40.5, 43], [37, 42], [34, 41]], [[21, 42], [27.5, 39], [34, 41]], [[27.5, 39], [27.5, 31.5]],
         [[6, 49], [4.5, 42], [4.5, 31.5]], [[49, 50], [50.5, 42], [50.5, 31.5]]] }
   };
-  const GRASS = 0, TREE = 1, RIVER = 2, BRIDGE = 3, FORD = 4, ROAD = 5, WALL = 6;
+  // Concepts for a second one-on-one map (not offered in the game yet).
+  // An island in the river with a village of its own that belongs to nobody at the start. Seven villages, so nobody can tie on them.
+  MAPS.island = { W: 36, H: 60, players: 2, title: 'Kingsholm', shape: 'island', arm: [6.4, 12.5], bridges: [3, 17, 31], fords: [10, 24], wave: [0.28, 0], ways: [3, 31], center: 'Kingsholm',
+    keeps: [[17.5, 53]], homes: [0], mines: [[10, 41]], villages: [['Alder', 7, 48], ['Saltby', 29, 47], ['Wharfe', 23, 41]], north: ['Rook', 'Dunmore', 'Heron'],
+    roads: [[[17.5, 54], [17.5, 47], [17.5, 41], [17.5, 29.5]], [[17.5, 50], [12, 50], [7, 49]], [[17.5, 48], [23, 49], [29, 48]], [[17.5, 43], [20, 42.5], [23, 42]],
+      [[7, 49], [3.5, 43], [3.5, 29.5]], [[29, 48], [31.5, 43], [31.5, 29.5]]] };
+  // A mountain ridge with two passes at the sides and a short high road over the middle, which snow closes for the winter.
+  MAPS.ridge = { W: 36, H: 60, players: 2, title: 'The High Pass', shape: 'ridge', bridges: [], fords: [], wave: [0.35, 1], gaps: [7, 27], high: [17], ways: [7, 27],
+    keeps: [[17.5, 52]], homes: [0], mines: [[25, 38]], villages: [['Coldwell', 8, 46], ['Tarn', 28, 45], ['Cairn', 13, 37]], north: ['Skerry', 'Garth', 'Fell'],
+    roads: [[[17.5, 53], [17.5, 46], [17.5, 38], [17.5, 29.5]], [[17.5, 48], [12, 48], [8, 47]], [[17.5, 47], [23, 47], [28, 46]], [[17.5, 40], [15, 39], [13, 38]],
+      [[8, 47], [7, 40], [7.5, 29.5]], [[28, 46], [28, 39], [27.5, 29.5]]] };
+  // A great lake with the castles in opposite corners. Two long shores to march round, until the ice opens the middle.
+  MAPS.mere = { W: 36, H: 60, players: 2, title: 'The Mere', shape: 'lake', lake: [9.5, 7.5], bridges: [], fords: [], wave: [0.28, 0], ways: [3, 31],
+    keeps: [[10.5, 52]], homes: [0], mines: [[17, 43]], villages: [['Reedham', 22, 52], ['Marsh End', 30, 42], ['Swanley', 6, 39]], north: ['Osier', 'Coot', 'Ottery'],
+    roads: [[[10.5, 53], [10.5, 47], [6, 44], [6, 40], [4, 34], [4, 25]], [[10.5, 49], [16, 51], [22, 53], [28, 49], [30, 43], [31.5, 34], [31.5, 25]]] };
+  // No river at all: thick woods, a few narrow roads, and a crossroads village in the middle.
+  MAPS.wood = { W: 36, H: 60, players: 2, title: 'The Greenwood', shape: 'none', dense: 0.36, bridges: [], fords: [], wave: [0.28, 0], ways: [6, 29], center: 'Hart’s Cross',
+    keeps: [[17.5, 52]], homes: [0], mines: [[27, 36]], villages: [['Oakley', 7, 47], ['Fernhill', 29, 46], ['Brackley', 10, 36]], north: ['Rowan', 'Ashcombe', 'Hollin'],
+    roads: [[[17.5, 53], [17.5, 45], [19, 40], [17.5, 35], [17.5, 29.5]], [[17.5, 49], [12, 49], [7, 48]], [[17.5, 48], [23, 48], [29, 47]], [[19, 40], [14, 38], [10, 37]],
+      [[7, 48], [5, 42], [10, 37], [6.5, 32], [6.5, 27]], [[29, 47], [30, 41], [27, 38], [29, 32]]] };
+  const GRASS = 0, TREE = 1, RIVER = 2, BRIDGE = 3, FORD = 4, ROAD = 5, WALL = 6, ROCK = 7, PASS = 8;
 
   function segDist(px, py, a, b) {
     const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -99,12 +119,24 @@
   const built = {};
   const riverY = x => H / 2 - 0.5 + M.wave[1] * Math.sin((x - W / 2 + 0.5) * M.wave[0]);   // in tiles
   let M = null;
+  // How far a spot is from the water's middle, in tiles: under 1.7 is water. An island splits the river into two arms; a lake is one round pool.
+  function arms(x) { const k = 1 - Math.pow((x - W / 2 + 0.5) / M.arm[1], 2); return k > 0 ? M.arm[0] * Math.pow(k, 0.7) : 0; }
+  function waterDist(x, y) {
+    const c = H / 2 - 0.5;
+    if (!M.shape) return Math.abs(y - riverY(x));
+    if (M.shape === 'island') { const a = arms(x), k = Math.min(1.6, Math.abs(arms(x + 0.5) - arms(x - 0.5))); return Math.min(Math.abs(y - c - a), Math.abs(y - c + a)) / Math.sqrt(1 + k * k * 0.5); }
+    if (M.shape === 'lake') return 1.7 + (Math.hypot((x - W / 2 + 0.5) / M.lake[0], (y - c) / M.lake[1]) - 1) * Math.min(M.lake[0], M.lake[1]);
+    return 99;
+  }
+  const stoneDist = (x, y) => M.shape === 'ridge' ? Math.abs(y - riverY(x)) : 99;      // the same for a mountain ridge
+  const crossings = x => M.shape === 'island' ? [H / 2 - 0.5 - arms(x), H / 2 - 0.5 + arms(x)].filter((y, i, l) => !i || y - l[0] > 1) : [riverY(x)];
   function load(name) {
     if (!MAPS[name]) name = 'duel'; if (name === map) return api;
     map = name; M = MAPS[name]; W = M.W; H = M.H; WW = W * T; WH = H * T;
     const turn = p => [W - 1 - p[0], H - 1 - p[1]];
     KEEPS = []; for (const k of M.keeps) KEEPS.push({ tx: k[0], ty: k[1] }, { tx: W - 1 - k[0], ty: H - 1 - k[1] });
     VILLAGES = M.villages.map(v => ({ name: v[0], tx: v[1], ty: v[2] })).concat(M.villages.map((v, i) => ({ name: M.north[i], tx: W - 1 - v[1], ty: H - 1 - v[2] })));
+    if (M.center) VILLAGES.push({ name: M.center, tx: W / 2 - 0.5, ty: H / 2 - 0.5 });      // one village in the very middle belongs to neither half
     HOMES = []; for (const h of M.homes) HOMES.push(h, h + M.villages.length);
     ROADS = M.roads.concat(M.roads.map(l => l.map(turn))); BRIDGES = M.bridges; FORDS = M.fords;
     MINES = []; M.mines.forEach((m, i) => { const x = (m[0] + 0.5) * T, y = (m[1] + 0.5) * T; MINES.push({ x, y, side: i * 2 }, { x: WW - x, y: WH - y, side: i * 2 + 1 }); });
@@ -121,6 +153,7 @@
       const v = VILLAGES[i]; if (roadDist(v.tx + s * 2.8, v.ty) < 0.7) continue;
       l.push({ x: (v.tx + 0.5) * T + s * 44, y: (v.ty + 0.5) * T - 4, v: i }, { x: WW - (v.tx + 0.5) * T - s * 44, y: WH - (v.ty + 0.5) * T + 4, v: i + half });
     }
+    if (M.center) for (const s of [-1, 1]) l.push({ x: WW / 2 + s * 46, y: WH / 2 - s * 4, v: half * 2 });
     for (const k of KEEPS) for (const s of [-1, 1]) l.push({ x: (k.tx + 0.5) * T + s * 70, y: (k.ty + 0.5) * T, v: -1 });
     for (const m of MINES) for (const s of [-1, 1]) l.push({ x: m.x + s * 21, y: m.y + 17, v: -1, gold: true, side: m.side });     // two teams fit in front of each mine
     return l;
@@ -129,22 +162,23 @@
     const grid = new Uint8Array(W * H), pair = (l, x) => l.some(b => x === b || x === b + 1);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const lower = y >= H / 2, mx = lower ? x : W - 1 - x, my = lower ? y : H - 1 - y;
-      const rd = roadDist(x, y), inRiver = Math.abs(y - riverY(x)) < 1.7;
+      const rd = roadDist(x, y), wd = waterDist(x, y), sd = stoneDist(x, y), inRiver = wd < 1.7;
       let v = GRASS;
       const edge = x === 0 || y === 0 || x === W - 1 || y === H - 1;
       if (inRiver) v = pair(BRIDGES, x) ? BRIDGE : pair(FORDS, x) ? FORD : RIVER;
+      else if (sd < 2.3) v = pair(M.gaps, x) ? ROAD : pair(M.high, x) ? PASS : ROCK;
       else if (rd < 0.75) v = ROAD;
       else if (edge) v = TREE;
       else {
         const nearV = VILLAGES.some(q => Math.abs(q.tx - x) < 4 && Math.abs(q.ty - y) < 4);
         const nearK = KEEPS.some(q => Math.hypot(q.tx - x, q.ty - y) < 7);
-        const shore = Math.abs(y - riverY(x)) < 3, nearF = FIELDS.concat(PLOTS).some(f => Math.abs(f.x / T - 0.5 - x) < 2.2 && Math.abs(f.y / T - 0.5 - y) < 2.2);
-        if (!nearV && !nearF && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > 0.57) v = TREE;
+        const shore = Math.min(wd, sd) < 3, nearF = FIELDS.concat(PLOTS).some(f => Math.abs(f.x / T - 0.5 - x) < 2.2 && Math.abs(f.y / T - 0.5 - y) < 2.2);
+        if (!nearV && !nearF && !nearK && !shore && rd > 1.6 && noise(mx * 0.27 + 40, my * 0.27 + 7) > (M.dense || 0.57)) v = TREE;
       }
       grid[y * W + x] = v;
     }
     for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y) * W + Math.floor(k.tx) - 1 + x] = WALL;
-    for (const v of VILLAGES) for (let x = -1; x <= 1; x++) grid[(v.ty - 2) * W + v.tx + x] = WALL;
+    for (const v of VILLAGES) for (let x = Math.floor(v.tx - 1); x <= Math.ceil(v.tx + 1); x++) grid[Math.floor(v.ty - 2) * W + x] = WALL;
     for (const m of MINES) for (const x of [-0.5, 0.5]) grid[Math.floor((m.y - 6) / T) * W + Math.floor(m.x / T + x)] = WALL;
     return grid;
   }
@@ -156,7 +190,8 @@
     return tx < 0 || ty < 0 || tx >= W || ty >= H ? TREE : grid[ty * W + tx];
   }
   function open(v, river) {
-    if (v === TREE || v === WALL) return false;
+    if (v === TREE || v === WALL || v === ROCK) return false;
+    if (v === PASS) return river !== 'ice';
     if (v === RIVER) return river === 'ice';
     if (v === FORD) return river !== 'flood';
     return true;
@@ -708,9 +743,9 @@
   function finish(S, winner, why) { S.over = { winner, why }; S.events.push({ e: 'over', winner, why }); }   // winner is a team: 0 south, 1 north
 
   const api = { LEASH, homeSide, mends, T, STEP, SEASON, YEAR, FREEZE, THAW, COMMAND, RIDERS, RIDER_SPEED, SEASONS, TYPES, MARKET, DEALS, offer, TOWER, whyTower, inReach, atHome, SIGHT, eyes, spots, KING_OPEN, HOME, HOME_HIT, posts, KEEP_RANGE, MAPS, load,
-    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
+    GRASS, TREE, RIVER, BRIDGE, FORD, ROAD, WALL, ROCK, PASS, waterDist, stoneDist, crossings, riverY, roadDist, hash, noise, tileAt, open, nearestOpen, findPath, seasonAt, riverAt,
     newMatch, step, issue, train, whyNot, kingOf, squadsOf, farmersOf, farmCap, freeField, mayFarm, SEASON_FOOD, HARVEST, entity, menOf, owned, teamOwns, foes, dirOf, allyOf, capOf, powerOf, income, supplied, dist, rnd };
-  for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES })) Object.defineProperty(api, k, { get, enumerable: true });
+  for (const [k, get] of Object.entries({ map: () => map, W: () => W, H: () => H, grid: () => grid, VILLAGES: () => VILLAGES, KEEPS: () => KEEPS, ROADS: () => ROADS, BRIDGES: () => BRIDGES, FORDS: () => FORDS, FIELDS: () => FIELDS, PLOTS: () => PLOTS, MINES: () => MINES, WAYS: () => M.ways || [FORDS[0], BRIDGES[BRIDGES.length - 1]], SHAPE: () => M.shape || 'river', HIGH: () => M.high || [], GAPS: () => (M.gaps || []).concat(M.high || []), TITLE: () => M.title || '' })) Object.defineProperty(api, k, { get, enumerable: true });
   load('duel');
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== 'undefined' ? self : this);

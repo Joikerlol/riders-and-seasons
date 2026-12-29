@@ -167,8 +167,8 @@
         if (siege) for (const u of engines) pool.push(u);
         const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         // Which way: the plan may send the first march round the side, and later ones sometimes go that way too, so he is hard to read.
-        const side2 = () => S.river !== 'flood' && Sim.rnd(S) < 0.5 ? 'ford' : 'bridge', by = siege || adv || S.sides.length > 2 ? '' : P.by && !ai.waves ? P.by === 'side' ? side2() : P.by : Sim.rnd(S) < 0.35 ? side2() : '';
-        const way = by && { x: (by === 'ford' ? Sim.FORDS[0] : Sim.BRIDGES[Sim.BRIDGES.length - 1]) * 16 + 16, y: mid - dir * 75 };
+        const side2 = () => (S.river !== 'flood' || Sim.SHAPE !== 'river') && Sim.rnd(S) < 0.5 ? 'ford' : 'bridge', by = siege || adv || S.sides.length > 2 ? '' : P.by && !ai.waves ? P.by === 'side' ? side2() : P.by : Sim.rnd(S) < 0.35 ? side2() : '';
+        const way = by && { x: (by === 'ford' ? Sim.WAYS[0] : Sim.WAYS[1]) * 16 + 16, y: mid - dir * 75 };
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
           gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         if (way) {
