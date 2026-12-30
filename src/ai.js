@@ -86,7 +86,7 @@
     // Only when what he has seen is clearly too much for him does he give the ground up and wait in front of the castle.
     const seen = hard ? sum(theirs.filter(u => u.type !== 'king')) + Object.keys(ai.memo || {}).reduce((n, i) => n + (theirs.some(u => u.id == i) || S.t - ai.memo[i].t > 90 ? 0 : ai.memo[i].p), 0) : 0;
     const force = sum(mine.filter(u => u.type !== 'trebuchet')), homeV = S.villages.filter(v => dir * (mid - v.y) > 0).sort((a, b) => dir * (b.y - a.y) || dist(a, keep) - dist(b, keep));
-    const fwd = homeV.filter(v => dist(v, keep) < 340).sort((a, b) => dir * (b.y - a.y))[0] || homeV[0];
+    const fwd = homeV.filter(v => dist(v, keep) < 340 * (S.sides.length === 2 ? Math.max(1, Sim.H / 60) : 1)).sort((a, b) => dir * (b.y - a.y))[0] || homeV[0];
     if (P.home && S.t < P.home && slain - me.stat.lost < 2) ai.shy = true; else if (hard) { const few = S.t > 60 && mine.length < (ai.shy ? 4 : 3) && known > force * 0.7; if (ai.shy) { if (seen < force * 1.05 && !few) ai.shy = false; } else if ((seen > force * 1.3 || few) && S.t > 14 && !(mine.some(u => u.fight) && force > seen * 0.55)) ai.shy = true; }
     // Winning, he keeps the ground he has won: the army stands at the foremost village it holds across the river.
     const adv = hard && !ai.shy && S.sides.length === 2 && force > known * 1.2 && S.villages.filter(v => v.owner === side && dir * (mid - v.y) < 0).sort((a, b) => dir * (a.y - b.y))[0];
@@ -167,10 +167,10 @@
         if (siege) for (const u of engines) pool.push(u);
         const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         // Which way: the plan may send the first march round the side, and later ones sometimes go that way too, so he is hard to read.
-        const side2 = () => S.river !== 'flood' && Sim.rnd(S) < 0.5 ? 'ford' : 'bridge', by = siege || adv || S.sides.length > 2 ? '' : P.by && !ai.waves ? P.by === 'side' ? side2() : P.by : Sim.rnd(S) < 0.35 ? side2() : '';
-        const way = by && { x: (by === 'ford' ? Sim.FORDS[0] : Sim.BRIDGES[Sim.BRIDGES.length - 1]) * 16 + 16, y: mid - dir * 75 };
+        const side2 = () => (S.river !== 'flood' || Sim.SHAPE !== 'river') && Sim.rnd(S) < 0.5 ? 'ford' : 'bridge', by = siege || adv || S.sides.length > 2 ? '' : P.by && !ai.waves ? P.by === 'side' ? side2() : P.by : Sim.rnd(S) < 0.35 ? side2() : '';
+        const way = by && { x: Sim.WAYS[(by === 'ford' ? 0 : 1) ^ (side & 1)] * 16 + 16, y: mid - dir * 75 };
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
-          gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
+          gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x - dir * (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         if (way) {
           const g = Sim.nearestOpen(way.x, way.y, S.river); ai.wave.from = { x: way.x, y: mid + dir * 75 };
           if (by === 'both') { const l = pool.slice().sort((a, b) => dist(a, g) - dist(b, g)); ai.wave.two = l.slice(0, l.length >> 1).map(u => u.id); ai.wave.g2 = g; } else ai.wave.gather = g;
@@ -211,7 +211,14 @@
     if (idle.length) tell(idle, hard ? { kind: 'go', x: rally.x, y: rally.y } : { kind: 'back' }, hard ? 'rally' : 'home', hard ? 12 : 20);
 
     const onIce = iceSoon ? mine.filter(wet) : [];
-    if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
+    // Where there is ice on every side the way home may cross it, so everyone makes for the nearest shore instead, the king first.
+    const lakes = Sim.SHAPE !== 'river', shore = u => Sim.nearestOpen(u.x, u.y, 'flood');
+    if (lakes) for (const u of onIce) { const p = shore(u); tell([u], { kind: 'go', x: p.x, y: p.y }, 'shore', 6); }
+    else if (onIce.length) tell(onIce, { kind: 'back' }, 'ice');
+    if (lakes && S.river === 'ice' && S.t > Sim.THAW - 45) {
+      if (!king.inside && S.t > (ai.kice || 0)) { ai.kice = S.t + 5; const p = shore(king); if (dist(p, king) > 20 || king.path.length) Sim.issue(S, side, [king.id], { kind: 'go', x: p.x, y: p.y }); ai.kx = p.x; ai.ky = p.y; }
+      return;
+    }
 
     // 4. The king stays behind his army, close enough to command it.
     let post = null;                                        // null: inside the castle
@@ -226,7 +233,7 @@
     if (hard && !post && front && !ai.wave && S.t > 30 && king.hp > king.max * 0.8 && near(rally, mine, 110).length >= 2) post = { x: rally.x + (keep.x - rally.x) * 0.4, y: rally.y - dir * 100 };
     if (near(king, theirs, hard ? 150 : 125).length || post && near(post, theirs, 125).length) post = null;
     if (!post) { if (!king.inside && king.mode !== 'back') Sim.issue(S, side, [king.id], { kind: 'back' }); ai.kx = keep.x; ai.ky = keep.y; return; }
-    const safe = Sim.nearestOpen(post.x, post.y, S.river);
+    const safe = Sim.nearestOpen(post.x, post.y, lakes && S.river === 'ice' ? 'flood' : S.river);
     if (Math.hypot(safe.x - (ai.kx || king.x), safe.y - (ai.ky || king.y)) > 34) {
       ai.kx = safe.x; ai.ky = safe.y; Sim.issue(S, side, [king.id], { kind: 'go', x: safe.x, y: safe.y });
     }
@@ -306,7 +313,7 @@
       if (level === 2) {                                    // archers at the core, knights beside them, and an answer to what he has seen
         const seen = {}; for (const i in ai.memo || {}) if (!theirs.some(u => u.id == i)) seen[ai.memo[i].k] = (seen[ai.memo[i].k] || 0) + 1;
         const m = t => theirs.filter(u => u.type === t).length + (seen[t] || 0);
-        const k = m('knight'); w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 2; w.spear = 0.6 + k * (S.t < 150 ? 3 : 1.2); if (S.t > 150 && mine.filter(u => u.type === 'spear').length > mine.length / 2) w.spear = 0
+        const k = m('knight'); w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 2; w.spear = 0.6 + k * 3; if (S.t > 150 && mine.filter(u => u.type === 'spear').length > mine.length / 2) w.spear = 0
       }
       const P = level === 2 && PLANS[ai.plan] || {}, open = P.open || ['archer', 'knight', 'archer'];
       if (P.comp) for (const t in P.comp) w[t] *= P.comp[t];

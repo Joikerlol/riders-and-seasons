@@ -44,6 +44,7 @@ When you change any file in `src/`, raise the version everywhere it appears: `ve
 | `src/ai.js` | The rival king. He obeys the same rider rules as the player. |
 | `src/art.js` | Pixel art, drawn in code. |
 | `src/village.js` | The villages: farmhouse, windmill and barn, in every season. |
+| `src/guide.js` | The How to Play pages. |
 | `src/music.js` | The theme and sound effects, played live by the browser. |
 | `src/net.js` | The connection between two players. |
 | `src/title.js`, `src/main.js` | Title screen, drawing, touch controls and panels. |

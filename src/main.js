@@ -12,7 +12,8 @@
   let S = null, mode = 'title', sel = new Set(), level = 1, dirty = true, clock = 0;
   let ME = 0;                                         // which side this player leads: even sides are the south team, odd the north
   let shop = false;                                   // is the market panel open?
-  let four = false;                                   // two on two?
+  const LANDS = ['duel', 'quarters'];                  // the one on one maps to choose from
+  let land = LANDS[0], four = false;                  // two on two?
   let fog = true;                                     // fog of war in the next match?
   let link = null, duel = null;                       // the connection to a friend, and the match played over it
   const cam = { x: WW / 2, y: WH * 0.8, s: 0, to: null }, tips = { on: true, i: 0, at: 0, orders: 0, king: false };
@@ -119,7 +120,9 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     g.imageSmoothingEnabled = true; g.drawImage(shade.c, 0, 0, WW, WH); g.imageSmoothingEnabled = false;
   }
   const digging = u => u.field >= 0 && !!(Sim.FIELDS[u.field] || {}).gold, job = u => digging(u) ? 'coin' : 'food';
-  const onBridge = x => Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
+  const onBridge = (x, y) => Sim.SHAPE === 'free' ? Sim.SPANS.some(s => s.d === 'd' ? Sim.onSlant(s, x / T - 0.5, y / T - 0.5, 1.5, 1) : x > s.x0 * T - 8 && x < s.x1 * T + 20 && y > s.y0 * T - 9 && y < s.y1 * T + 24) : Sim.BRIDGES.some(b => x > b * T - 5 && x < b * T + 35);
+  // A spot on the water at x, or -1 where there is none.
+  const waterY = (x, r, wide) => { if (Sim.SHAPE === 'river') return (Sim.riverY(x / T - 0.5) + 0.5 + (r - 0.5) * wide) * T; const y = Sim.SHAPE === 'free' ? r * WH : WH / 2 + (r - 0.5) * (Sim.H > 70 ? 26 : 18) * T; return Sim.waterDist(x / T - 0.5, y / T - 0.5) < 1.3 ? y : -1; };
   const near = u => Math.abs(u.x - cam.x) < vw / 2 + 20 && Math.abs(u.y - cam.y) < vh / 2 + 20;
   function drop(m, p) { if (foggy() && foes(m.side, ME) && !Sim.spots(S, ME, p, 20)) return; if (fallen.length < 90) fallen.push({ x: p.x + (Math.random() - 0.5) * 9, y: p.y + (Math.random() - 0.5) * 12, side: m.side, horse: m.type === 'knight' || m.type === 'king', t: 9 }); }
   function shoot(x, y, tx, ty) { if (shots.length < 160) { const d = 0.25 + Math.hypot(tx - x, ty - y) / 260; shots.push({ x, y, tx, ty, d, t: d }); } }
@@ -158,10 +161,10 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const onSnow = q === 3, sees = (x, y, m) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
     if (S.river !== 'ice') {                          // glints drifting downstream
       g.fillStyle = 'rgba(225,242,250,.75)';
-      for (let i = 0; i < WW / 12; i++) { const x = (Sim.hash(i, 5) * WW + clock * (S.river === 'flood' ? 17 : 8)) % WW; if (onBridge(x)) continue; g.fillRect(x | 0, (Sim.riverY(x / T - 0.5) + 0.5 + (Sim.hash(i, 8) - 0.5) * 2.3) * T | 0, 3 + i % 3, 1); }
+      for (let i = 0; i < WW / 12; i++) { const x = (Sim.hash(i, 5) * WW + clock * (S.river === 'flood' ? 17 : 8)) % WW; const y = waterY(x, Sim.hash(i, 8), 2.3); if (y < 0 || onBridge(x, y)) continue; g.fillRect(x | 0, y | 0, 3 + i % 3, 1); }
     } else if (S.t > Sim.THAW - 30) {                 // cracks spread before the thaw
       const k = (S.t - Sim.THAW + 30) / 30; g.fillStyle = '#2d6ba2';
-      for (let i = 0; i < WW * 0.45 * k; i++) { const x = Sim.hash(i, 15) * WW; if (onBridge(x)) continue; const y = (Sim.riverY(x / T - 0.5) + 0.5 + (Sim.hash(i, 18) - 0.5) * 3) * T; g.fillRect(x | 0, y | 0, 4 + i % 7, 1 + i % 2); }
+      for (let i = 0; i < WW * 0.45 * k; i++) { const x = Sim.hash(i, 15) * WW; const y = waterY(x, Sim.hash(i, 18), 3); if (y < 0 || onBridge(x, y)) continue; g.fillRect(x | 0, y | 0, 4 + i % 7, 1 + i % 2); }
     }
     const king = Sim.kingOf(S, ME), picked = sel.size > 0, a1 = calm ? 0 : -clock * 0.02;
     if (king) {                                       // the ring in which orders are instant
@@ -527,7 +530,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // ----------------------------------------------------------------- flow
   function begin(state, fresh) {
     if (!duel) ME = 0;
-    S = state || Sim.newMatch(four ? { map: 'teams', level, fog, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: 'duel', level, fog });
+    S = state || Sim.newMatch(four ? { map: 'teams', level, fog, bots: [false, true, true, true], gentle: [false, false, true, false] } : { map: land, level, fog });
     if (duel && !duel.host) Record.stop(); else Record.start(S, ME, VERSION, !state || !!fresh);
     Sim.load(S.map); four = S.sides.length > 2; WW = Sim.W * T; WH = Sim.H * T; miniLand = null;
     mini.width = Sim.W * 3; mini.height = Sim.H * 3; const mw = Math.min(104, Sim.W * 2); stage.style.setProperty('--mw', mw + 'px'); stage.style.setProperty('--mh', mw * Sim.H / Sim.W + 'px'); mode = 'play'; sel.clear(); shop = false; men = new Map(); lit = new Set(); shade.w = 0; shade.on = false; fallen = []; shots = []; pings = []; puffs = []; ground = fade = null; warned = {}; seenAt = {}; alarmAt = S.t; dirty = true;
@@ -540,9 +543,11 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   function unpack(s) { try { const o = JSON.parse(s); return o && o.v === 5 && !o.over ? o : null; } catch (e) { return null; } }
   function pause(yes) { if (yes && mode === 'play') { mode = 'menu'; $('#menu').hidden = false; keep(); } else if (!yes && mode === 'menu') { mode = 'play'; $('#menu').hidden = true; Music.start(); } }
   function keep() { const s = pack(); if (s) store.set('save', s); }
+  $('#learn').onclick = () => Guide.open(); $('#learn2').onclick = () => Guide.open();
   function toTitle() { hangUp(); mode = 'title'; S = null; ME = 0; four = store.get('four') === '1'; seg(); for (const k of ['#menu', '#end', '#friend']) $(k).hidden = true; $('#title').hidden = false; $('#resume').hidden = !unpack(store.get('save')); }
-  const seg = () => { [...$('#level').children].forEach((b, i) => b.setAttribute('aria-pressed', i === level)); [...$('#mode').children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === four)); for (const f of document.querySelectorAll('.fog')) [...f.children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === fog)); };
+  const seg = () => { [...$('#level').children].forEach((b, i) => b.setAttribute('aria-pressed', i === level)); [...$('#mode').children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === four)); for (const f of document.querySelectorAll('.fog')) [...f.children].forEach((b, i) => b.setAttribute('aria-pressed', !!i === fog)); for (const f of document.querySelectorAll('.land')) [...f.children].forEach((b, i) => b.setAttribute('aria-pressed', LANDS[i] === land)); $('#title .land').hidden = four; };
   for (const f of document.querySelectorAll('.fog')) [...f.children].forEach((b, i) => b.onclick = () => { fog = !!i; store.set('fog', i); seg(); });
+  for (const f of document.querySelectorAll('.land')) [...f.children].forEach((b, i) => b.onclick = () => { land = LANDS[i]; store.set('land', land); seg(); });
   [...$('#mode').children].forEach((b, i) => b.onclick = () => { four = !!i; store.set('four', i); seg(); });
   [...$('#level').children].forEach((b, i) => b.onclick = () => { level = i; store.set('level', i); seg(); });
   $('#start').onclick = () => { store.set('save', null); begin(); };
@@ -563,7 +568,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
   // -------------------------------------------------------- playing friends
   // The host's browser runs the match and sends the field to everyone about
   // four times a second. Guests send orders, and guess the motion in between.
-  const VERSION = 32, PROTO = 32, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
+  const VERSION = 33, PROTO = 33, WEB = 'https://joikerlol.github.io/riders-and-seasons/', TAKEOVER = 20000;
   let lobby = null;                                   // { four, seats: per side 'host', a guest's name, or '' for the computer }
   const status = (t, bad) => { const p = $('#fstat'); p.textContent = t; p.className = bad ? 'bad' : ''; };
   function friendly(yes) {
@@ -643,7 +648,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     const seats = lobby.seats, held = team => seats.some((w, i) => w && (i & 1) === team), n = duel ? duel.no + 1 : 1;
     ME = seats.indexOf('host'); duel = { host: true, no: n, friends: new Map(), heard: performance.now(), at: 0, out: [], count: 0 };
     seats.forEach((w, i) => { if (w && w !== 'host') duel.friends.set(w, newFriend(i)); });
-    begin(Sim.newMatch({ map: lobby.four ? 'teams' : 'duel', level, fog, bots: seats.map(w => !w), gentle: seats.map((w, i) => held(i & 1)) }), true);
+    begin(Sim.newMatch({ map: lobby.four ? 'teams' : land, level, fog, bots: seats.map(w => !w), gentle: seats.map((w, i) => held(i & 1)) }), true);
   }
 
   // ----------------------------------------------- a guest's side of the line
@@ -762,7 +767,7 @@ horse: ['..k.k...', '.kykyk..', '.kyyyyk.', 'kykyyyyk', 'kyyyyhyk', 'kyykyyhk', 
     }).catch(() => {});
   }
   function boot(data) {
-    const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); four = store.get('four') === '1'; fog = store.get('fog') !== '0'; seg(); labels(); toTitle();
+    const l = store.get('level'); level = l == null ? 1 : clamp(+l || 0, 0, 2); four = store.get('four') === '1'; fog = store.get('fog') !== '0'; land = LANDS.includes(store.get('land')) ? store.get('land') : LANDS[0]; seg(); labels(); toTitle();
     const s = data && data.save && unpack(data.save); if (s) { begin(s); pause(true); }
     if (!s) invited(); freshen();
     addEventListener('hashchange', () => { if (mode === 'title' && !link) invited(); });

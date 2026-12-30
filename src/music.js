@@ -135,6 +135,11 @@
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; f.type = type || 'bandpass'; f.frequency.value = freq;
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + len);
   }
+  function whoosh(t, len, v) {                            // air: it swells and fades, and never starts with a click
+    noise(fx, t, 0.01, 0.0009, 400); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; f.type = 'bandpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(820, t + len * 0.35); f.frequency.linearRampToValueAtTime(300, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len); s.connect(f); f.connect(g); g.connect(fx); s.start(t, Math.random() * 0.4); s.stop(t + len);
+  }
   function drum(t, v, dest) {
     const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(135, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.12);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(dest || music); o.start(t); o.stop(t + 0.32); noise(dest || music, t, 0.06, v * 0.35, 900);
@@ -278,8 +283,8 @@
     clash: t => { noise(fx, t, 0.07, 0.16, 2600 + Math.random() * 2400); },
     arrow: t => noise(fx, t, 0.09, 0.07, 3800, 'highpass'),
     coin: t => { bell(88, t, 0.12); bell(93, t + 0.07, 0.12); },
-    sling: t => { noise(fx, t, 0.35, 0.3, 420); lute2(38, t, 0.5); },
-    smash: t => { noise(fx, t, 0.3, 0.8, 300); noise(fx, t + 0.04, 0.4, 0.4, 900); drum(t, 0.8, fx); },
+    sling: t => { drum(t, 0.4, fx); noise(fx, t + 0.02, 0.05, 0.16, 700, 'lowpass'); whoosh(t + 0.05, 0.5, 0.2); },      // the arm knocks against the frame, and the stone is away
+    smash: t => { drum(t, 0.65, fx); noise(fx, t, 0.28, 0.5, 420, 'lowpass'); for (let i = 0; i < 5; i++) noise(fx, t + 0.1 + i * 0.07 + Math.random() * 0.04, 0.05, 0.11 - i * 0.015, 700 + Math.random() * 500); },      // a thud, then stones rattling down
     village: t => { for (const [m, d] of [[62, 0], [69, 0.12], [74, 0.24], [81, 0.36]]) bell(m, t + d, 0.2); },
     alarm: t => { bell(76, t, 0.26); bell(76, t + 0.3, 0.26); bell(76, t + 0.6, 0.26); },
     season: t => { horn(50, t, 0.45); horn(57, t + 0.42, 0.45); horn(62, t + 0.84, 1.3); },
