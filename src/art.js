@@ -128,15 +128,6 @@
     for (const [x, y] of [[20, 68], [46, 67], [34, 71], [12, 72], [58, 72], [27, 72]]) { box(g, x, y, 6, 4, '#2a1b2e'); box(g, x + 1, y, 4, 3, '#a9a3a6'); }
     return c;
   }
-  function cottageArt(kind, snow) {
-    const c = canvas(20, 22), g = c.getContext('2d'), r = snow ? ['#f7fafd', '#d6e2ef', '#b9c9dc'] : kind ? ['#c2603f', '#a04a35', '#7c3730'] : ['#d2a955', '#b38a40', '#8f6a34'];
-    box(g, 2, 20, 17, 2, 'rgba(30,20,40,.25)');
-    box(g, 2, 10, 16, 11, '#2a1b2e'); box(g, 3, 11, 14, 9, '#eadcc0'); box(g, 13, 11, 4, 9, '#c9b694');
-    box(g, 3, 14, 14, 1, '#7a4c2c'); box(g, 7, 11, 1, 9, '#7a4c2c'); box(g, 9, 14, 4, 6, '#5a3724'); box(g, 4, 16, 2, 2, '#fbe08a'); box(g, 14, 16, 2, 2, '#fbe08a');
-    for (let y = 0; y < 9; y++) { const w = 6 + y * 1.6 | 0, x = 10 - (w >> 1) - 1; box(g, x - 1, 2 + y, w + 4, 1, '#2a1b2e'); box(g, x, 2 + y, w + 2, 1, y % 3 === 2 ? r[1] : r[0]); box(g, x + w - 1, 2 + y, 3, 1, r[2]); }
-    box(g, 14, 0, 3, 5, '#2a1b2e'); box(g, 15, 1, 1, 4, '#8d8790');
-    return c;
-  }
 
   // --------------------------------------------------------------- trees
   const LEAF = [
@@ -250,5 +241,5 @@
   }
 
   root.Art = { canvas, paint, both, BASE, TEAM, sprites, trees, props, land, prepare, LAND, WATER, box,
-    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), mine: [mineArt(false), mineArt(true)], towers: [0, 1, 2, 3].map(s => [towerArt(s, false), towerArt(s, true)]), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]), cottages: [0, 1].map(k => [cottageArt(k, false), cottageArt(k, true)]) };
+    keeps: [0, 1, 2, 3].map(s => [keepArt(s, false), keepArt(s, true)]), ruin: ruinArt(), frame: frameArt(), mine: [mineArt(false), mineArt(true)], towers: [0, 1, 2, 3].map(s => [towerArt(s, false), towerArt(s, true)]), markets: [0, 1, 2, 3].map(s => [marketArt(s, false), marketArt(s, true)]) };
 })(self);
