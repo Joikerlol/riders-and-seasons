@@ -168,9 +168,9 @@
         const stalls = S.markets.concat(S.towers).filter(m => m && Sim.foes(m.side, side)), burn = !siege && stalls.length && Sim.rnd(S) < 0.4 ? stalls.sort((a, b) => dist(a, keep) - dist(b, keep))[0].id : 0;   // now and then, go and burn a market or tower
         // Which way: the plan may send the first march round the side, and later ones sometimes go that way too, so he is hard to read.
         const side2 = () => (S.river !== 'flood' || Sim.SHAPE !== 'river') && Sim.rnd(S) < 0.5 ? 'ford' : 'bridge', by = siege || adv || S.sides.length > 2 ? '' : P.by && !ai.waves ? P.by === 'side' ? side2() : P.by : Sim.rnd(S) < 0.35 ? side2() : '';
-        const way = by && { x: (by === 'ford' ? Sim.WAYS[0] : Sim.WAYS[1]) * 16 + 16, y: mid - dir * 75 };
+        const way = by && { x: Sim.WAYS[(by === 'ford' ? 0 : 1) ^ (side & 1)] * 16 + 16, y: mid - dir * 75 };
         ai.wave = { burn, aim: siege && (joint && pal.aim || (target(S, side, { kind: 'keep' }) || {}).keep && target(S, side, { kind: 'keep' }).keep.id), ids: pool.map(u => u.id), start: strong, t: S.t, stage: 'gather', kind: siege ? 'keep' : 'village',
-          gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x + (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
+          gather: adv ? { x: center(pool).x, y: center(pool).y } : Sim.nearestOpen(keep.x - dir * (Sim.rnd(S) - 0.5) * 80, mid - dir * 152, S.river) };
         if (way) {
           const g = Sim.nearestOpen(way.x, way.y, S.river); ai.wave.from = { x: way.x, y: mid + dir * 75 };
           if (by === 'both') { const l = pool.slice().sort((a, b) => dist(a, g) - dist(b, g)); ai.wave.two = l.slice(0, l.length >> 1).map(u => u.id); ai.wave.g2 = g; } else ai.wave.gather = g;
@@ -313,7 +313,7 @@
       if (level === 2) {                                    // archers at the core, knights beside them, and an answer to what he has seen
         const seen = {}; for (const i in ai.memo || {}) if (!theirs.some(u => u.id == i)) seen[ai.memo[i].k] = (seen[ai.memo[i].k] || 0) + 1;
         const m = t => theirs.filter(u => u.type === t).length + (seen[t] || 0);
-        const k = m('knight'); w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 2; w.spear = 0.6 + k * (S.t < 150 ? 3 : 1.2); if (S.t > 150 && mine.filter(u => u.type === 'spear').length > mine.length / 2) w.spear = 0
+        const k = m('knight'); w.archer = 2 + m('spear') * 1.2; w.knight = 1 + m('archer') * 2; w.spear = 0.6 + k * 3; if (S.t > 150 && mine.filter(u => u.type === 'spear').length > mine.length / 2) w.spear = 0
       }
       const P = level === 2 && PLANS[ai.plan] || {}, open = P.open || ['archer', 'knight', 'archer'];
       if (P.comp) for (const t in P.comp) w[t] *= P.comp[t];

@@ -57,7 +57,7 @@
   // south, 1 and 3 in the north: two sides are on one team when both are even
   // or both are odd.
   const MAPS = {
-    duel: { W: 36, H: 60, players: 2, bridges: [17, 29], fords: [5], wave: [0.28, 2.2],
+    duel: { W: 36, H: 60, players: 2, bridges: [5, 17, 29], fords: [11, 23], ways: [5, 29], wave: [0.28, 2.2],
       keeps: [[17.5, 52]], homes: [0], mines: [[23, 37]],
       villages: [['Ashby', 8, 45], ['Oakham', 27, 42], ['Millbrook', 12, 35]], north: ['Thorne', 'Westerly', 'Fenwick'],
       roads: [[[17.5, 53], [17.5, 47], [17.5, 40], [17.5, 29.5]], [[17.5, 48], [13, 47], [8, 46]], [[17.5, 45], [22, 44], [27, 43]],
@@ -167,8 +167,8 @@
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   }
   // The map in play. Only one is loaded at a time; load() swaps it.
-  let map = '', W, H, WW, WH, VILLAGES, KEEPS, ROADS, HOMES, BRIDGES, FORDS, FIELDS, PLOTS, MINES, grid, gs, from, shut;
-  const built = {};
+  let map = '', W, H, WW, WH, VILLAGES, KEEPS, ROADS, HOMES, BRIDGES, FORDS, FIELDS, PLOTS, MINES, grid, house, gs, from, shut;
+  const built = { house: {} };                 // grids already made, and where the houses and mines stand on them
   const riverY = x => H / 2 - 0.5 + M.wave[1] * Math.sin((x - W / 2 + 0.5) * M.wave[0]);   // in tiles
   let M = null;
   // How far a spot is from the water's middle, in tiles: under 1.7 is water. An island splits the river into two arms; a lake is one round pool.
@@ -224,12 +224,13 @@
     if (M.center) VILLAGES.push({ name: M.center, tx: W / 2 - 0.5, ty: H / 2 - 0.5 });      // one village in the very middle belongs to neither half
     HOMES = []; for (const h of M.homes) HOMES.push(h, h + M.villages.length);
     ROADS = M.roads.concat(M.roads.map(l => l.map(turn))); BRIDGES = M.bridges; FORDS = M.fords;
-    MINES = []; M.mines.forEach((m, i) => { const x = (m[0] + 0.5) * T, y = (m[1] + 0.5) * T; MINES.push({ x, y, side: i * 2 }, { x: WW - x, y: WH - y, side: i * 2 + 1 }); });
+    MINES = []; M.mines.forEach((m, i) => { const x = (m[0] + 0.5) * T, y = (m[1] + 0.5) * T; MINES.push({ x, y, side: i * 2 }, { x: WW - x, y: WH - y - 34, side: i * 2 + 1 }); });      // 34: the men dig in front of a mine, and it is their place that must mirror
     SPANS = []; SHALLOWS = []; SNOW = []; if (M.shape === 'free') freeShape();
     FIELDS = fields();
     PLOTS = []; for (const k of M.keeps) { const x = (k[0] + 0.5) * T + (k[0] < W / 2 ? -112 : 112), y = (k[1] + 0.5) * T + 14; PLOTS.push({ x, y }, { x: WW - x, y: WH - y }); }
     gs = new Float32Array(W * H); from = new Int32Array(W * H); shut = new Uint8Array(W * H);
-    grid = built[name] || (built[name] = build()); return api;
+    if (!built[name]) { built.house[name] = new Uint8Array(W * H); built[name] = build(); const h = built.house[name]; for (let i = 0; i < h.length >> 1; i++) h[i] = h[h.length - 1 - i] = h[i] | h[h.length - 1 - i]; }      // and the mirror image of each, so it is the same for both sides
+     grid = built[name]; house = built.house[name]; return api;
   }
   // Fixed places to farm, in map pixels: beside every village and every keep.
   // v is the village the field belongs to, or -1.
@@ -264,9 +265,11 @@
       }
       grid[y * W + x] = v;
     }
-    for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y) * W + Math.floor(k.tx) - 1 + x] = WALL;
-    for (const v of VILLAGES) for (let x = Math.floor(v.tx - 1); x <= Math.ceil(v.tx + 1); x++) grid[Math.floor(v.ty - 2) * W + x] = WALL;
-    for (const m of MINES) for (const x of [-0.5, 0.5]) grid[Math.floor((m.y - 6) / T) * W + Math.floor(m.x / T + x)] = WALL;
+    // Buildings are always drawn from the south. So that neither side has to walk further round them, castle walls are turned with the map,
+    // and people may walk in among houses, though nobody is sent to stand there.
+    for (const k of KEEPS) for (let y = -1; y <= 0; y++) for (let x = 0; x < 4; x++) grid[(k.ty + y + (k.ty < H / 2 ? 1 : 0)) * W + (k.ty < H / 2 ? W - 4 - Math.floor(W - 1 - k.tx) + 1 : Math.floor(k.tx) - 1) + x] = WALL;
+    for (const v of VILLAGES) for (let x = Math.floor(v.tx - 1); x <= Math.ceil(v.tx + 1); x++) built.house[map][Math.floor(v.ty - 2) * W + x] = 1;
+    for (const m of MINES) for (const x of [-0.5, 0.5]) built.house[map][Math.floor((m.y - 6) / T) * W + Math.floor(m.x / T + x)] = 1;
     return grid;
   }
 
@@ -284,13 +287,15 @@
     return true;
   }
   function openTile(tx, ty, river) { return tx >= 0 && ty >= 0 && tx < W && ty < H && open(grid[ty * W + tx], river); }
+  // A point exactly on the edge between two tiles belongs to one in the south and to its mirror image in the north.
+  const lean = y => y < WH / 2 ? -1e-4 : 1e-4;
   function nearestOpen(x, y, river) {
-    const cx = Math.max(0, Math.min(W - 1, Math.floor(x / T))), cy = Math.max(0, Math.min(H - 1, Math.floor(y / T)));
-    if (openTile(cx, cy, river)) return { x, y };
+    const e = lean(y), cx = Math.max(0, Math.min(W - 1, Math.floor((x + e) / T))), cy = Math.max(0, Math.min(H - 1, Math.floor((y + e) / T)));
+    const stand = (a, b) => openTile(a, b, river) && !house[b * W + a]; if (stand(cx, cy)) return { x, y };
     let best = null, bd = 1e9;
-    for (let r = 1; r < 9 && !best; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !openTile(cx + dx, cy + dy, river)) continue;
-      const px = (cx + dx + 0.5) * T, py = (cy + dy + 0.5) * T, d = Math.hypot(px - x, py - y);
+    for (let r = 1; r < 9 && !best; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const dx = e > 0 ? i : -i, dy = e > 0 ? j : -j; if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !stand(cx + dx, cy + dy)) continue;
+      const px = (cx + dx + 0.5) * T, py = (cy + dy + 0.5) * T, d = Math.hypot(px - x, py - y) + Math.hypot(px - WW / 2, py - WH / 2) * 1e-5;      // of two as near, the one toward the middle: the same rule for both sides
       if (d < bd) { bd = d; best = { x: px, y: py }; }
     }
     return best || { x, y };
@@ -299,7 +304,8 @@
   // A* over tiles. Always returns a route, to the closest reachable tile if need be.
   function findPath(x0, y0, x1, y1, river) {
     const goal = nearestOpen(x1, y1, river), start = nearestOpen(x0, y0, river);
-    const sx = Math.floor(start.x / T), sy = Math.floor(start.y / T), ex = Math.floor(goal.x / T), ey = Math.floor(goal.y / T);
+    const e0 = lean(start.y), e1 = Math.abs(goal.y - WH / 2) < 1e-3 ? e0 : lean(goal.y), sx = Math.floor((start.x + e0) / T), sy = Math.floor((start.y + e0) / T), ex = Math.floor((goal.x + e1) / T), ey = Math.floor((goal.y + e1) / T);      // a goal right on the middle line leans toward whoever walks there
+    const turn = y0 < WH / 2 ? -1 : 1;         // of two roads as good, north and south must pick mirrored ones
     gs.fill(1e9); shut.fill(0); from.fill(-1);
     const heap = [], push = (f, i) => {
       let c = heap.push([f, i]) - 1;
@@ -325,8 +331,8 @@
       const x = i % W, y = (i / W) | 0, hh = h(x, y);
       if (hh < bh) { bh = hh; best = i; }
       if (x === ex && y === ey) { best = i; break; }
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy || !openTile(x + dx, y + dy, river)) continue;
+      for (let ey0 = -1; ey0 <= 1; ey0++) for (let ex0 = -1; ex0 <= 1; ex0++) {
+        const dx = ex0 * turn, dy = ey0 * turn; if (!dx && !dy || !openTile(x + dx, y + dy, river)) continue;
         if (dx && dy && (!openTile(x + dx, y, river) || !openTile(x, y + dy, river))) continue;
         const n = (y + dy) * W + x + dx; if (shut[n]) continue;
         const v = grid[n], c = gs[i] + (dx && dy ? 1.41 : 1) * (v === ROAD || v === BRIDGE ? 0.8 : 1);
@@ -341,17 +347,17 @@
     const out = []; let a = 0;
     while (a < pts.length - 1) {
       let b = a + 1;
-      while (b + 1 < pts.length && clear(pts[a], pts[b + 1], river)) b++;
+      while (b + 1 < pts.length && clear(pts[a], pts[b + 1], river, turn)) b++;
       out.push(pts[b]); a = b;
     }
     return out;
   }
-  function clear(a, b, river) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 5), k0 = tileAt(b.x, b.y) === ROAD;
+  function clear(a, b, river, turn) {
+    const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / 5), e = turn * 0.01, k0 = tileAt(b.x + e, b.y + e) === ROAD;      // e: a point right on an edge counts as the mirrored tile for the other side
     for (let i = 0; i <= n; i++) {
       const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
-      for (const o of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) if (i && i < n && !open(tileAt(x + o[0], y + o[1]), river)) return false;
-      if ((tileAt(x, y) === ROAD) !== k0) return false;
+      for (const o of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) if (i && i < n && !open(tileAt(x + o[0] + e, y + o[1] + e), river)) return false;
+      if ((tileAt(x + e, y + e) === ROAD) !== k0) return false;
     }
     return true;
   }
@@ -424,8 +430,8 @@
   function mayFarm(S, side, f) { if (f.gold) return true; const v = f.v < 0 ? null : S.villages[f.v]; return !v || v.owner < 0 || !foes(v.owner, side); }
   const taken = (S, i, but) => S.units.some(u => u.type === 'farmer' && u !== but && (u.field === i || u.mode === 'go' && Math.hypot(u.gx - FIELDS[i].x, u.gy - FIELDS[i].y) < 10));
   function freeField(S, side, x, y, reach, but, skip) {       // the nearest field these farmers could work
-    let best = -1, bd = reach;
-    FIELDS.forEach((f, i) => { const d = Math.hypot(f.x - x, f.y - y); if (d < bd && mayFarm(S, side, f) && !taken(S, i, but) && !(skip && skip.has(i))) { bd = d; best = i; } });
+    let best = -1, bd = reach;                   // of two as near, the one closer to these men
+    FIELDS.forEach((f, i) => { const d = Math.hypot(f.x - x, f.y - y) + (but ? dist(f, but) * 1e-4 : 0); if (d < bd && mayFarm(S, side, f) && !taken(S, i, but) && !(skip && skip.has(i))) { bd = d; best = i; } });
     return best;
   }
   function whyDeal(S, side, what) {           // what stops this side building or using a market, if anything
@@ -457,7 +463,7 @@
     const d = TYPES[type], p = S.sides[side], no = whyNot(S, side, type); if (no) return no;
     p.gold -= d.cost; p.food -= d.food; if (type !== 'farmer') p.stat.trained++; p.made = (p.made || 0) + 1;
     const k = S.keeps[side], dir = dirOf(side), n = p.made;
-    const u = addUnit(S, side, type, k.x + ((n * 37) % 90) - 45, k.y + dir * (38 + (n % 2) * 24));
+    const u = addUnit(S, side, type, k.x - dir * (((n * 37) % 90) - 45), k.y + dir * (38 + (n % 2) * 24));
     if (type === 'farmer') toField(S, u, k);
     S.events.push({ e: 'trained', side, id: u.id, x: u.x, y: u.y });
     return u;
@@ -486,7 +492,7 @@
       }
       army.forEach((u, i) => {
         const row = (i / cols) | 0, inRow = Math.min(cols, army.length - row * cols), c = i % cols;
-        order.slots[u.id] = nearestOpen(order.x + (c - (inRow - 1) / 2) * 36, order.y - row * 28 * dirOf(side), S.river);
+        order.slots[u.id] = nearestOpen(order.x - (c - (inRow - 1) / 2) * 36 * dirOf(side), order.y - row * 28 * dirOf(side), S.river);
       });
     }
     const far = [];
@@ -518,7 +524,7 @@
   function raise(S, u) {
     const no = u.type === 'farmer' || u.type === 'king' ? 'who' : whyTower(S, u.side, u);
     if (no) { S.events.push({ e: 'tower', side: u.side, up: -1, why: no, x: u.x, y: u.y }); return; }
-    S.sides[u.side].gold -= TOWER.cost; S.towers.push({ id: ++S.n, side: u.side, type: 'tower', x: u.x, y: u.y - 14, hp: TOWER.hp, max: TOWER.hp, built: 0 });
+    S.sides[u.side].gold -= TOWER.cost; S.towers.push({ id: ++S.n, side: u.side, type: 'tower', x: u.x, y: u.y + dirOf(u.side) * 14, hp: TOWER.hp, max: TOWER.hp, built: 0 });
   }
   function obey(S, u, o) {
     if (o.stamp < u.stamp) return;             // an older order that arrived late
@@ -533,7 +539,7 @@
     else {
       const k = o.kind === 'back' ? S.keeps[u.side] : kingOf(S, u.side) || S.keeps[u.side];
       const a = (u.id * 2.4) % 6.28, dir = dirOf(u.side);
-      g = u.type === 'king' ? gate(S, u.side) : o.kind === 'back' ? { x: k.x + ((u.id * 31) % 100) - 50, y: k.y + dir * (42 + (u.id % 2) * 22) } : { x: k.x + Math.cos(a) * 38, y: k.y + Math.sin(a) * 38 };
+      g = u.type === 'king' ? gate(S, u.side) : o.kind === 'back' ? { x: k.x - dir * (((u.id * 31) % 100) - 50), y: k.y + dir * (42 + (u.id % 2) * 22) } : { x: k.x - dir * Math.cos(a) * 38, y: k.y - dir * Math.sin(a) * 38 };
       u.mode = 'back';
     }
     const q = nearestOpen(g.x, g.y, S.river);
@@ -559,7 +565,7 @@
     }
     economy(S, q, dt);
     for (const u of S.units) if (u.hp > 0) u.type === 'farmer' ? till(S, u, dt) : think(S, u, dt);
-    for (const u of S.units) if (u.hp > 0) act(S, u, q, dt);
+    S.odd = !S.odd; for (const u of S.odd ? S.units : S.units.slice().reverse()) if (u.hp > 0) act(S, u, q, dt);      // whoever moves and strikes first takes turns
     separate(S, dt);
     for (const k of S.keeps) keepFire(S, k, dt);
     for (const r of S.riders) ride(S, r, q, dt);
@@ -722,8 +728,8 @@
   }
   function walk(S, u, x, y, speed, q, dt) {
     const dx = x - u.x, dy = y - u.y, l = Math.hypot(dx, dy); if (l < 0.01) return true;
-    const m = Math.min(l, speed * pace(q, u.x, u.y) * dt), nx = u.x + dx / l * m, ny = u.y + dy / l * m;
-    if (!open(tileAt(nx, ny), S.river) && open(tileAt(u.x, u.y), S.river)) return false;
+    const e = u.side & 1 ? -1e-4 : 1e-4, m = Math.min(l, speed * pace(q, u.x + e, u.y + e) * dt), nx = u.x + dx / l * m, ny = u.y + dy / l * m;      // e: see clear
+    if (!open(tileAt(nx + e, ny + e), S.river) && open(tileAt(u.x + e, u.y + e), S.river)) return false;
     u.x = nx; u.y = ny; u.moving = true; if (u.type === 'trebuchet') u.work = 0; if (Math.abs(dx) > 1) u.face = dx > 0 ? 1 : -1;
     return true;
   }
@@ -740,7 +746,7 @@
       const a = S.units[i], b = S.units[j]; if (foes(a.side, b.side) || a.inside || b.inside || a.type === 'farmer' || b.type === 'farmer') continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1, want = a.type === 'king' || b.type === 'king' ? 20 : 27;
       if (d >= want) continue;
-      const m = (want - d) * 1.5 * dt, ux = d < 0.2 ? 1 : dx / d, uy = d < 0.2 ? 0 : dy / d;
+      const m = (want - d) * 1.5 * dt, ux = d < 0.2 ? -dirOf(a.side) : dx / d, uy = d < 0.2 ? 0 : dy / d;
       for (const [w, k] of [[a, -1], [b, 1]]) {
         const nx = w.x + ux * m * k, ny = w.y + uy * m * k;
         if (open(tileAt(nx, ny), S.river)) { w.x = nx; w.y = ny; if (w.mode === 'hold' && !w.foe) { w.gx = nx; w.gy = ny; } }

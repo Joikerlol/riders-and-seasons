@@ -104,12 +104,12 @@ h2{font:400 46px/1 "Reign Digits","Jacquard 24","Pixelify Sans",serif}
 .sheet dt{color:var(--soft)}.sheet dd{text-align:right;min-width:42px}
 .sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sheet ul{padding-left:18px;display:grid;gap:5px;font-size:15px}
-@media(max-height:640px){#title p{display:none}#title .go{gap:7px;padding-top:10px}#title .card{padding-top:14px}}@media(max-height:560px){#title .go .seg button{min-height:38px}#title .go #start,#title .go #duel{min-height:48px}#title h1{font-size:52px}#title small{display:none}}
+@media(max-height:760px){#title p{display:none}}@media(max-height:700px){#title h1{font-size:56px}#title .card{padding-top:14px}#title .go{gap:7px;padding-top:10px}#title .go .seg button{min-height:40px}}@media(max-height:640px){#title p{display:none}#title .go{gap:7px;padding-top:10px}#title .card{padding-top:14px}}@media(max-height:560px){#title .go .seg button{min-height:38px}#title .go #start,#title .go #duel{min-height:48px}#title h1{font-size:52px}#title small{display:none}}
 @media(max-height:460px) and (min-width:560px){h1 br{display:none}#title .card{max-width:none}#title p{max-width:none;font-size:15px}h1{font-size:46px;margin-bottom:4px}#title .card{padding-top:8px}#title .go{padding:8px 16px;gap:6px}#title small{display:none}}
 </style>
 <section id="title" class="over"><canvas id="scene"></canvas>
   <div class="card"><h1>A Year <br>to Reign</h1><p>Defeat the rival king within one year. Troops far from your own king obey only when your rider reaches them.</p></div>
-  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="seg two fog" role="group" aria-label="Fog of war"><button>Open map</button><button>Fog of war</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><button id="learn" class="btn">How to play</button><small>A match lasts up to 16 minutes. Best with sound on. Version 32</small></div>
+  <div class="go"><button id="resume" class="btn" hidden>Continue your match</button><div class="seg two" id="mode" role="group" aria-label="Match type"><button>One on one</button><button>Two on two</button></div><div class="seg" id="level" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div><div class="seg two land" role="group" aria-label="Map"><button>The River</button><button>The Four Quarters</button></div><div class="seg two fog" role="group" aria-label="Fog of war"><button>No fog</button><button>Fog of war</button></div><div class="pair"><button id="start" class="btn main">Begin the year</button><button id="duel" class="btn">Play friends</button></div><button id="learn" class="btn">How to play</button><small>A match lasts up to 16 minutes. Best with sound on. Version 33</small></div>
 </section>
 <style>
 #friend .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -122,7 +122,7 @@ h2{font:400 46px/1 "Reign Digits","Jacquard 24","Pixelify Sans",serif}
 button[disabled]{opacity:.55}
 </style>
 <section id="friend" class="over sheet" hidden><div><h2>Play friends</h2>
-  <div id="fpick" class="part"><p>Host a match and send the code, or join with a code from a friend.</p><div class="seg two fog" role="group" aria-label="Fog of war"><button>Open map</button><button>Fog of war</button></div><div class="two"><button class="btn main" id="host1">Host one on one</button><button class="btn main" id="host2">Host two on two</button></div><div class="join"><input id="code" maxlength="5" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" id="joinit">Join</button></div></div>
+  <div id="fpick" class="part"><p>Host a match and send the code, or join with a code from a friend. Two on two has its own map.</p><div class="seg two land" role="group" aria-label="Map"><button>The River</button><button>The Four Quarters</button></div><div class="seg two fog" role="group" aria-label="Fog of war"><button>No fog</button><button>Fog of war</button></div><div class="two"><button class="btn main" id="host1">Host one on one</button><button class="btn main" id="host2">Host two on two</button></div><div class="join"><input id="code" maxlength="5" placeholder="Friend’s code" aria-label="Friend’s code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" id="joinit">Join</button></div></div>
   <div id="fhost" class="part" hidden><p>Friends tap Play friends and type this code. Or send them the link.</p><p id="fcode"></p><button class="btn" id="invite">Send the link</button></div>
   <div id="fseats" class="part" hidden><p>Tap a seat to move there. The computer plays any seat left empty.</p><div id="seats"></div></div>
   <div id="fweb" class="part" hidden><p></p><a target="_blank" rel="noopener">joikerlol.github.io/riders-and-seasons</a></div>
@@ -152,15 +152,15 @@ window.onerror = function (msg, file, line) {
   o.hidden = false; o.textContent = 'This browser had trouble running the game: ' + msg + ' (' + String(file || '').split('/').pop() + ':' + line + ')';
 };
 </script>
-<script src="src/sim.js?v=32"></script>
-<script src="src/ai.js?v=32"></script>
-<script src="src/record.js?v=32"></script>
-<script src="src/art.js?v=32"></script>
-<script src="src/village.js?v=32"></script>
-<script src="src/music.js?v=32"></script>
-<script src="src/net.js?v=32"></script>
-<script src="src/title.js?v=32"></script>
-<script src="src/guide.js?v=32"></script>
-<script src="src/main.js?v=32"></script>
+<script src="src/sim.js?v=33"></script>
+<script src="src/ai.js?v=33"></script>
+<script src="src/record.js?v=33"></script>
+<script src="src/art.js?v=33"></script>
+<script src="src/village.js?v=33"></script>
+<script src="src/music.js?v=33"></script>
+<script src="src/net.js?v=33"></script>
+<script src="src/title.js?v=33"></script>
+<script src="src/guide.js?v=33"></script>
+<script src="src/main.js?v=33"></script>
 </body>
 </html>
