@@ -43,6 +43,7 @@ When you change any file in `src/`, raise the version everywhere it appears: `ve
 | `src/sim.js` | All the rules: map, seasons, riders, fighting, food. No drawing. |
 | `src/ai.js` | The rival king. He obeys the same rider rules as the player. |
 | `src/art.js` | Pixel art, drawn in code. |
+| `src/village.js` | The villages: farmhouse, windmill and barn, in every season. |
 | `src/music.js` | The theme and sound effects, played live by the browser. |
 | `src/net.js` | The connection between two players. |
 | `src/title.js`, `src/main.js` | Title screen, drawing, touch controls and panels. |

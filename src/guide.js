@@ -23,7 +23,7 @@
   }
   function ring(g, x, y, r, col, part) { g.fillStyle = col; const n = Math.round(r * 2.2); for (let i = 0; i < n; i++) { if (part != null ? i / n > part : i % 3 === 2) continue; const a = i / n * 6.283 - 1.571; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.86), 2, 2); } }
   function village(g, side, x, y, q) {
-    for (const [dx, k] of [[-19, 0], [0, 1], [19, 0]]) { const c = Art.cottages[k][q === 3 ? 1 : 0]; g.drawImage(c, x + dx - (c.width >> 1), y - c.height + (dx ? 0 : -5)); }
+    Village.draw(g, { x, y: y + 15, i: 0, owner: side }, q, 0, true);
     box(g, x + 1, y - 16, 2, 22, '#5a3a26'); const col = side < 0 ? ['#f2efe6', '#cfc9bd'] : [Art.TEAM[side].T, Art.TEAM[side].t]; box(g, x + 3, y - 16, 12, 7, col[0]); box(g, x + 3, y - 10, 12, 2, col[1]);
   }
   const keep = (g, side, x, y, q) => { const c = Art.keeps[side][q === 3 ? 1 : 0]; g.drawImage(c, x - (c.width >> 1), y - c.height); };
