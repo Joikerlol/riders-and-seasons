@@ -17,7 +17,7 @@
 
   const TYPES = {
     spear:  { name: 'Spearmen', men: 10, hp: 10, dps: 0.5,  speed: 22, range: 20, aggro: 70, cost: 70,  food: 35, power: 1,
-              vs: { knight: 1.6, archer: 0.85, spear: 1, king: 1, keep: 1.1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
+              vs: { knight: 2, archer: 0.85, spear: 1, king: 1, keep: 1.1, farmer: 1.5, trebuchet: 1.3, market: 1 } },
     archer: { name: 'Archers',  men: 8,  hp: 7,  dps: 0.5,  speed: 23, range: 88, aggro: 105, cost: 80, food: 35, power: 1.15,
               vs: { spear: 2.1, archer: 1, knight: 0.8, king: 0.8, keep: 0.27, farmer: 1.3, trebuchet: 1, market: 0.4 } },
     knight: { name: 'Knights',  men: 6,  hp: 24, dps: 1.35, speed: 38, range: 20, aggro: 80, cost: 130, food: 70, power: 1.9,
